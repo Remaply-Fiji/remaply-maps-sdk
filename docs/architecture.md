@@ -34,8 +34,10 @@ identity headers to requests for the API host only, never to other hosts in the 
 
 **Style preparation** (`map/MapStyle.kt`): the style from the API, with its `remaply` source pointed
 at the tiles of the API in use (keeping the tileset version), the sprite moved to that API, a
-fallback font server when the style's fonts are unreachable, and hidden copies of the building-number
-layers that show numbers one zoom level earlier, which the map switches on while navigating.
+fallback font server when the style's fonts are unreachable, and hidden copies of the building and
+building-number layers that show them one zoom level earlier, which the map switches on while
+navigating. The buildings' copy is a `fill-extrusion` (3D buildings, unless
+`Remaply.navigationBuildings3D` is off), placed under the first label layer rather than under the roads.
 
 **Navigation** (`navigation/`): `RoutePath` indexes a route's line (distance along it, where each
 step and leg starts); `RouteTracker` matches fixes to it and decides off-route and arrival;

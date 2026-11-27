@@ -133,7 +133,9 @@ MapLibre yourself, use `NavigationCamera` and turn on the navigation labels:
 The style loader adds a hidden copy of the building and building-number layers that shows them one
 zoom level earlier (useful when `Remaply.buildingMinZoom` or `addressNumberMinZoom` is raised, or set
 to null for the tiles' own zooms of 17 and 18); navigation mode shows the copies instead of the
-originals:
+originals. The buildings' copy is 3D (see [3D buildings while navigating](map.md#3d-buildings-while-navigating)),
+so `setNavigationLabels` is also what turns 3D buildings on for your own MapLibre map. Draw your own
+route line under the first label layer, as the 3D buildings are, so it stays on top of them:
 
 ```kotlin
 // Android, your own MapLibre map: when the style has loaded, and when navigation starts or ends

@@ -71,6 +71,21 @@ object MapSettings {
      * [NavigationCamera.visibleLayers].
      */
     const val NAVIGATION_LAYER_SUFFIX = "-app-navigation"
+
+    /**
+     * Height of one storey, in metres: buildings with a floor count but no measured height
+     * (`num_floors`), and the base of those that start above the ground (`min_floors`).
+     */
+    const val BUILDING_FLOOR_HEIGHT_M = 3.0
+
+    /** Height of a building with neither a measured height nor a floor count: two storeys. */
+    const val BUILDING_DEFAULT_HEIGHT_M = 6.0
+
+    /** Colour of the 3D buildings when the style's building layer has no `fill-color`. */
+    const val BUILDING_3D_COLOR = "#dcdfeb"
+
+    /** Opacity of the 3D buildings: solid enough to read as blocks, the street behind still shows. */
+    const val BUILDING_3D_OPACITY = 0.85
 }
 
 /** Tile layers whose style layers get a navigation copy (see [MapSettings.NAVIGATION_LAYER_SUFFIX]). */
@@ -152,6 +167,7 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
         tileset: String,
         buildingMinZoom: Double? = RemaplyConfig.buildingMinZoom,
         addressNumberMinZoom: Double? = RemaplyConfig.addressNumberMinZoom,
+        navigationBuildings3D: Boolean = RemaplyConfig.navigationBuildings3D,
     ): String {
         val style = runCatching { client.json.parseToJsonElement(styleText).jsonObject }.getOrNull()
         val sources = style?.get("sources") as? JsonObject
@@ -173,7 +189,7 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
         if (glyphs == null || !glyphs.startsWith("http")) updated["glyphs"] = JsonPrimitive(MapSettings.FALLBACK_GLYPHS)
         (style["layers"] as? JsonArray)?.let { layers ->
             val earlier = withMinZooms(layers, mapOf(MapSettings.BUILDING_SOURCE_LAYER to buildingMinZoom, MapSettings.ADDRESS_SOURCE_LAYER to addressNumberMinZoom))
-            updated["layers"] = withNavigationLayers(earlier)
+            updated["layers"] = withNavigationLayers(earlier, navigationBuildings3D)
         }
         return JsonObject(updated).toString()
     }
@@ -218,9 +234,14 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
      * zoom level before their `min_zoom`, for navigation (see [MapSettings.NAVIGATION_LAYER_SUFFIX]).
      * Found by source layer, not by id, so a restyled map keeps working. Symbol collision still
      * thins out crowded numbers.
+     *
+     * With [buildings3D], the copy of a flat building layer is a 3D one ([extruded]) instead, so a
+     * drive shows buildings standing up under the tilted camera. It goes just under the first label
+     * layer rather than next to the flat one: under the roads, the roads would be drawn over it.
      */
-    private fun withNavigationLayers(layers: JsonArray): JsonArray = JsonArray(
-        layers.flatMap { layer ->
+    private fun withNavigationLayers(layers: JsonArray, buildings3D: Boolean): JsonArray {
+        val extrusions = mutableListOf<JsonElement>()
+        val withCopies = layers.flatMap { layer ->
             val obj = layer as? JsonObject
             val sourceLayer = (obj?.get("source-layer") as? JsonPrimitive)?.contentOrNull
             val isCopied = obj != null && (obj["source"] as? JsonPrimitive)?.contentOrNull == MapSettings.SOURCE &&
@@ -234,9 +255,54 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
             val layout = (obj["layout"] as? JsonObject)?.toMutableMap() ?: mutableMapOf()
             layout["visibility"] = JsonPrimitive("none")
             copy["layout"] = JsonObject(layout)
+            if (buildings3D && sourceLayer == MapSettings.BUILDING_SOURCE_LAYER && obj.type == "fill") {
+                extrusions += extruded(copy, obj)
+                return@flatMap listOf(layer)
+            }
             listOf(layer, JsonObject(copy))
-        },
-    )
+        }
+        if (extrusions.isEmpty()) return JsonArray(withCopies)
+        val firstLabel = withCopies.indexOfFirst { (it as? JsonObject)?.type == "symbol" }.takeIf { it >= 0 } ?: withCopies.size
+        return JsonArray(withCopies.subList(0, firstLabel) + extrusions + withCopies.subList(firstLabel, withCopies.size))
+    }
+
+    private val JsonObject.type: String? get() = (this["type"] as? JsonPrimitive)?.contentOrNull
+
+    /**
+     * The navigation copy [copy] of the flat building layer [flat] as a `fill-extrusion`: the
+     * flat layer's colour, raised to the building's height. Height from the tiles' `height_m`, else
+     * `num_floors` storeys of [MapSettings.BUILDING_FLOOR_HEIGHT_M], else
+     * [MapSettings.BUILDING_DEFAULT_HEIGHT_M]; base `min_floors` storeys up. Hidden, like the other copies.
+     */
+    private fun extruded(copy: Map<String, JsonElement>, flat: JsonObject): JsonObject {
+        val floor = MapSettings.BUILDING_FLOOR_HEIGHT_M
+        fun property(name: String) = buildJsonArray {
+            add(JsonPrimitive("to-number"))
+            add(buildJsonArray { add(JsonPrimitive("get")); add(JsonPrimitive(name)) })
+            add(JsonPrimitive(0))
+        }
+        fun op(name: String, vararg args: JsonElement) = buildJsonArray { add(JsonPrimitive(name)); args.forEach(::add) }
+        val base = op("*", property("min_floors"), JsonPrimitive(floor))
+        val height = op(
+            "case",
+            op(">", property("height_m"), JsonPrimitive(0)), property("height_m"),
+            op(">", property("num_floors"), JsonPrimitive(0)), op("*", property("num_floors"), JsonPrimitive(floor)),
+            JsonPrimitive(MapSettings.BUILDING_DEFAULT_HEIGHT_M),
+        )
+        val color = (flat["paint"] as? JsonObject)?.get("fill-color") ?: JsonPrimitive(MapSettings.BUILDING_3D_COLOR)
+        val layer = copy.toMutableMap()
+        layer["type"] = JsonPrimitive("fill-extrusion")
+        // A fill's layout properties (fill-sort-key) do not exist on an extrusion.
+        layer["layout"] = buildJsonObject { put("visibility", "none") }
+        layer["paint"] = buildJsonObject {
+            put("fill-extrusion-color", color)
+            // At least a storey above its base, so a bad height never turns a building inside out.
+            put("fill-extrusion-height", op("max", height, op("+", base, JsonPrimitive(floor))))
+            put("fill-extrusion-base", base)
+            put("fill-extrusion-opacity", MapSettings.BUILDING_3D_OPACITY)
+        }
+        return JsonObject(layer)
+    }
 
     /** Every `["get", "min_zoom"]` in [expression] becomes `min_zoom - 1` (0 when the feature has none). */
     private fun oneZoomEarlier(expression: JsonElement): JsonElement {

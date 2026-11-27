@@ -194,7 +194,9 @@ class MapStyleTest {
               "filter":[">=",["zoom"],["coalesce",["get","min_zoom"],0]]},
              {"id":"other-buildings","type":"fill","source":"other","source-layer":"buildings"}]}
         """.trimIndent()
-        val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply", buildingMinZoom = null, addressNumberMinZoom = null)).jsonObject["layers"]!!.jsonArray
+        val layers = Json.parseToJsonElement(
+            repository.prepareStyle(style, tileJson, "remaply", buildingMinZoom = null, addressNumberMinZoom = null, navigationBuildings3D = false),
+        ).jsonObject["layers"]!!.jsonArray
         assertEquals(
             listOf("buildings", "buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX, "other-buildings"),
             layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
@@ -205,6 +207,87 @@ class MapStyleTest {
             """[">=",["zoom"],["coalesce",["-",["to-number",["get","min_zoom"],1],1],0]]""",
             copy["filter"].toString(),
         )
+    }
+
+    // Remaply's default style: flat buildings under the roads, labels on top.
+    private val styleWithFlatBuildings = """
+        {"version":8,"sources":{"remaply":{"type":"vector"}},"layers":[
+         {"id":"water","type":"fill","source":"remaply","source-layer":"water"},
+         {"id":"buildings","type":"fill","source":"remaply","source-layer":"buildings",
+          "paint":{"fill-color":"#dcdfeb","fill-outline-color":"#9fa0a3"},
+          "filter":[">=",["zoom"],["coalesce",["get","min_zoom"],0]]},
+         {"id":"road","type":"line","source":"remaply","source-layer":"roads"},
+         {"id":"road-labels","type":"symbol","source":"remaply","source-layer":"roads"},
+         {"id":"pois","type":"symbol","source":"remaply","source-layer":"pois"}]}
+    """.trimIndent()
+
+    @Test
+    fun navigationCopyOfTheBuildingsIs3DAboveTheRoadsAndUnderTheLabels() {
+        val layers = Json.parseToJsonElement(
+            repository.prepareStyle(styleWithFlatBuildings, tileJson, "remaply", buildingMinZoom = null, addressNumberMinZoom = null),
+        ).jsonObject["layers"]!!.jsonArray
+        val suffix = MapSettings.NAVIGATION_LAYER_SUFFIX
+        assertEquals(
+            listOf("water", "buildings", "road", "buildings$suffix", "road-labels", "pois"),
+            layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
+        )
+        val copy = layers[3].jsonObject
+        assertEquals("fill-extrusion", copy["type"]!!.jsonPrimitive.content)
+        assertEquals("buildings", copy["source-layer"]!!.jsonPrimitive.content)
+        assertEquals("""{"visibility":"none"}""", copy["layout"].toString())
+        assertEquals(
+            """[">=",["zoom"],["coalesce",["-",["to-number",["get","min_zoom"],1],1],0]]""",
+            copy["filter"].toString(),
+        )
+        val paint = copy["paint"]!!.jsonObject
+        assertEquals(setOf("fill-extrusion-color", "fill-extrusion-height", "fill-extrusion-base", "fill-extrusion-opacity"), paint.keys)
+        // The flat layer's colour, so the 3D buildings match the style.
+        assertEquals("#dcdfeb", paint["fill-extrusion-color"]!!.jsonPrimitive.content)
+        assertEquals(MapSettings.BUILDING_3D_OPACITY, paint["fill-extrusion-opacity"]!!.jsonPrimitive.content.toDouble())
+        assertEquals("""["*",["to-number",["get","min_floors"],0],3.0]""", paint["fill-extrusion-base"].toString())
+        assertEquals(
+            """["max",["case",[">",["to-number",["get","height_m"],0],0],["to-number",["get","height_m"],0],""" +
+                """[">",["to-number",["get","num_floors"],0],0],["*",["to-number",["get","num_floors"],0],3.0],6.0],""" +
+                """["+",["*",["to-number",["get","min_floors"],0],3.0],3.0]]""",
+            paint["fill-extrusion-height"].toString(),
+        )
+        // The flat layer is unchanged: the map shows it, navigation mode swaps in the 3D copy.
+        assertEquals("fill", layers[1].jsonObject["type"]!!.jsonPrimitive.content)
+        assertNull(layers[1].jsonObject["layout"])
+        assertEquals(
+            mapOf("buildings" to false, "buildings$suffix" to true),
+            NavigationCamera.visibleLayers(layers.map { it.jsonObject["id"]!!.jsonPrimitive.content }, navigating = true),
+        )
+    }
+
+    @Test
+    fun buildings3DWithoutLabelLayersGoOnTopAndWithoutAColourTakeTheDefault() {
+        val style = """
+            {"version":8,"sources":{"remaply":{"type":"vector"}},"layers":[
+             {"id":"buildings","type":"fill","source":"remaply","source-layer":"buildings"},
+             {"id":"road","type":"line","source":"remaply","source-layer":"roads"}]}
+        """.trimIndent()
+        val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply")).jsonObject["layers"]!!.jsonArray
+        assertEquals(
+            listOf("buildings", "road", "buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX),
+            layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
+        )
+        assertEquals(
+            MapSettings.BUILDING_3D_COLOR,
+            layers[2].jsonObject["paint"]!!.jsonObject["fill-extrusion-color"]!!.jsonPrimitive.content,
+        )
+    }
+
+    @Test
+    fun buildings3DCanBeTurnedOff() {
+        val layers = Json.parseToJsonElement(
+            repository.prepareStyle(styleWithFlatBuildings, tileJson, "remaply", navigationBuildings3D = false),
+        ).jsonObject["layers"]!!.jsonArray
+        val copy = layers.single { it.jsonObject["id"]!!.jsonPrimitive.content == "buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX }.jsonObject
+        assertEquals("fill", copy["type"]!!.jsonPrimitive.content)
+        assertEquals(2, layers.indexOf(copy))
+        // The setting is on unless an app turns it off.
+        assertTrue(RemaplyConfig.navigationBuildings3D)
     }
 
     @Test

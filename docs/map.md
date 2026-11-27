@@ -13,7 +13,7 @@ Both take the same things:
 | `showUserLocation` / `showsUserLocation` | Draw the device's position as a dot, when the app has location permission |
 | `focus` | `MapFocus`: move the camera |
 | `follow` | Keep the camera on `puck`, rotated and tilted (navigation) |
-| `navigating` | Navigation mode: buildings and building numbers at the navigation camera's zoom (see [Navigation](navigation.md#the-navigation-camera)), no compass |
+| `navigating` | Navigation mode: 3D buildings and building numbers at the navigation camera's zoom (see [Navigation](navigation.md#the-navigation-camera)), no compass |
 | `contentPadding` / `insets` | Space covered by your own panels |
 | `onMapClick`/`onMapTap`, `onMapLongClick`/`onMapLongPress`, `onMarkerClick`/`onMarkerTap`, `onRouteClick`/`onRouteTap` | Taps |
 | `onCameraIdle` | The camera stopped moving (also once after loading), with a `MapCamera` |
@@ -116,6 +116,20 @@ In Swift: `Remaply.shared.buildingMinZoom = KotlinDouble(value: 16)`.
 
 Crowded numbers are thinned out by label collision. While navigating, both show one zoom level
 earlier still (see [Navigation](navigation.md#the-navigation-camera)).
+
+### 3D buildings while navigating
+
+In navigation mode the buildings stand up in 3D under the tilted camera, in the style's building
+colour, above the roads and under the labels and your route line. The height comes from the tiles:
+the measured height (`height_m`), else the number of floors (`num_floors`) at 3 m a floor, else
+6 m; buildings that start above the ground (`min_floors`) are raised off it. The map outside
+navigation stays flat. To keep buildings flat while navigating too, before the map loads its style:
+
+```kotlin
+Remaply.navigationBuildings3D = false
+```
+
+In Swift: `Remaply.shared.navigationBuildings3D = false`.
 
 ## Another map style
 

@@ -77,6 +77,18 @@ object Remaply {
             RemaplyConfig.addressNumberMinZoom = value
         }
 
+    /**
+     * Whether navigation mode shows buildings in 3D, raised to their height under the tilted
+     * navigation camera. Default true. False: flat buildings while navigating, as on the map.
+     * Navigation mode is `RemaplyMap(navigating = true)` / `RemaplyMapView(navigating:)`, or
+     * `setNavigationLabels(true)` on your own MapLibre map. Read when the style loads.
+     */
+    var navigationBuildings3D: Boolean
+        get() = RemaplyConfig.navigationBuildings3D
+        set(value) {
+            RemaplyConfig.navigationBuildings3D = value
+        }
+
     /** Places and addresses: text search and nearby search. */
     val search: RemaplySearch by lazy { RemaplySearch(client) }
 
@@ -118,6 +130,7 @@ internal object RemaplyConfig {
     var mapStyleUrl: String = ""
     var buildingMinZoom: Double? = MapSettings.BUILDING_MIN_ZOOM
     var addressNumberMinZoom: Double? = MapSettings.ADDRESS_NUMBER_MIN_ZOOM
+    var navigationBuildings3D: Boolean = true
 
     /** The key set in code, else the one from the app's configuration (see [PlatformEnvironment]). */
     val remaplyApiKey: String

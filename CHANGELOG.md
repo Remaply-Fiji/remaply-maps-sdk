@@ -6,6 +6,25 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+### Added
+
+- 3D buildings while navigating. Navigation mode (`RemaplyMap(navigating = true)`,
+  `RemaplyMapView(navigating:)`, or `setNavigationLabels(true)` on your own MapLibre map) shows the
+  buildings raised to their height under the tilted camera, in the style's building colour. Height
+  from the tiles' `height_m`, else `num_floors` at 3 m a floor, else 6 m; `min_floors` raises the
+  base. The map outside navigation stays flat.
+- `Remaply.navigationBuildings3D` (default true): false keeps buildings flat while navigating.
+- `MapSettings.BUILDING_FLOOR_HEIGHT_M`, `BUILDING_DEFAULT_HEIGHT_M`, `BUILDING_3D_COLOR` and
+  `BUILDING_3D_OPACITY`.
+
+### Changed
+
+- The navigation copy of the building layer is a `fill-extrusion` placed under the first label
+  layer (above the roads) instead of a flat copy next to the building layer. Apps that draw their
+  own route line should put it under the first label layer too, so it stays on top of the buildings.
+
 ## [0.1.2] - 2026-11-27
 
 ### Added
