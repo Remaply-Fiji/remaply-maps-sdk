@@ -130,9 +130,10 @@ MapLibre yourself, use `NavigationCamera` and turn on the navigation labels:
 | `NavigationCamera.TILT` | 50° |
 | `NavigationCamera.PUCK_OFFSET` | Share of the free map height above the puck (0.45): the puck sits low, the road ahead shows |
 
-The tiles show buildings from zoom 17 and building numbers from zoom 18. The style loader adds a
-hidden copy of those layers that shows them one zoom level earlier; navigation mode shows the copies
-instead of the originals:
+The style loader adds a hidden copy of the building and building-number layers that shows them one
+zoom level earlier (useful when `Remaply.buildingMinZoom` or `addressNumberMinZoom` is raised, or set
+to null for the tiles' own zooms of 17 and 18); navigation mode shows the copies instead of the
+originals:
 
 ```kotlin
 // Android, your own MapLibre map: when the style has loaded, and when navigation starts or ends

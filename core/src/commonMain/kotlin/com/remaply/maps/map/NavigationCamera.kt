@@ -5,9 +5,9 @@ package com.remaply.maps.map
  * `RemaplyMapView` use it, and an app that drives MapLibre itself should too, so a drive looks the
  * same everywhere and buildings and their numbers stay visible.
  *
- * The tiles give each building and building number a `min_zoom` (17 for buildings and 18 for
- * numbers in the current tiles). With the navigation labels on (see [visibleLayers]), both show
- * one zoom level earlier, so at [ZOOM] the driver sees buildings and their numbers.
+ * Buildings and their numbers show from `Remaply.buildingMinZoom` and `Remaply.addressNumberMinZoom`
+ * (15 by default). With the navigation labels on (see [visibleLayers]), both show one zoom level
+ * earlier, so at [ZOOM] the driver sees them even with the tiles' own zooms (17 and 18).
  */
 object NavigationCamera {
     /** Zoom of the follow camera in town: buildings and building numbers are visible. */

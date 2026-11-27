@@ -5,6 +5,7 @@ import com.remaply.maps.api.createHttpClient
 import com.remaply.maps.directions.DirectionsController
 import com.remaply.maps.directions.RemaplyDirections
 import com.remaply.maps.map.MapStyleController
+import com.remaply.maps.map.MapSettings
 import com.remaply.maps.map.MapStyleLoader
 import com.remaply.maps.navigation.RemaplyNavigator
 import com.remaply.maps.search.RemaplySearch
@@ -53,6 +54,29 @@ object Remaply {
             RemaplyConfig.mapStyleUrl = value.trim()
         }
 
+    /**
+     * Zoom from which the map shows buildings, so they are there when the map opens. Default
+     * [com.remaply.maps.map.MapSettings.BUILDING_MIN_ZOOM] (15, the first zoom the tiles have
+     * buildings in; lower shows nothing more). A building the tiles show earlier still shows from
+     * its own zoom. Null: the tiles' own zooms (17 for most buildings). Read when the style loads.
+     */
+    var buildingMinZoom: Double?
+        get() = RemaplyConfig.buildingMinZoom
+        set(value) {
+            RemaplyConfig.buildingMinZoom = value
+        }
+
+    /**
+     * Zoom from which the map shows building numbers. Default
+     * [com.remaply.maps.map.MapSettings.ADDRESS_NUMBER_MIN_ZOOM] (15). Crowded numbers are thinned
+     * out by label collision. Null: the tiles' own zooms (18 for most numbers). Read when the style loads.
+     */
+    var addressNumberMinZoom: Double?
+        get() = RemaplyConfig.addressNumberMinZoom
+        set(value) {
+            RemaplyConfig.addressNumberMinZoom = value
+        }
+
     /** Places and addresses: text search and nearby search. */
     val search: RemaplySearch by lazy { RemaplySearch(client) }
 
@@ -92,6 +116,8 @@ internal object RemaplyConfig {
     var remaplyApiBaseUrl: String = Remaply.DEFAULT_API_BASE_URL
     var mapTileset: String = "remaply"
     var mapStyleUrl: String = ""
+    var buildingMinZoom: Double? = MapSettings.BUILDING_MIN_ZOOM
+    var addressNumberMinZoom: Double? = MapSettings.ADDRESS_NUMBER_MIN_ZOOM
 
     /** The key set in code, else the one from the app's configuration (see [PlatformEnvironment]). */
     val remaplyApiKey: String

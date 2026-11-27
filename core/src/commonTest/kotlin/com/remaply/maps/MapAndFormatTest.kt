@@ -170,7 +170,7 @@ class MapStyleTest {
               "layout":{"text-field":["get","number"]}},
              {"id":"pois","type":"symbol","source":"remaply","source-layer":"pois"}]}
         """.trimIndent()
-        val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply")).jsonObject["layers"]!!.jsonArray
+        val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply", buildingMinZoom = null, addressNumberMinZoom = null)).jsonObject["layers"]!!.jsonArray
         assertEquals(
             listOf("roads", "address-numbers", "address-numbers" + MapSettings.NAVIGATION_LAYER_SUFFIX, "pois"),
             layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
@@ -194,7 +194,7 @@ class MapStyleTest {
               "filter":[">=",["zoom"],["coalesce",["get","min_zoom"],0]]},
              {"id":"other-buildings","type":"fill","source":"other","source-layer":"buildings"}]}
         """.trimIndent()
-        val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply")).jsonObject["layers"]!!.jsonArray
+        val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply", buildingMinZoom = null, addressNumberMinZoom = null)).jsonObject["layers"]!!.jsonArray
         assertEquals(
             listOf("buildings", "buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX, "other-buildings"),
             layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
@@ -205,6 +205,39 @@ class MapStyleTest {
             """[">=",["zoom"],["coalesce",["-",["to-number",["get","min_zoom"],1],1],0]]""",
             copy["filter"].toString(),
         )
+    }
+
+    @Test
+    fun showsBuildingsAndNumbersFromTheDefaultZoomWhenTheMapOpens() {
+        val style = """
+            {"version":8,"sources":{"remaply":{"type":"vector"}},"layers":[
+             {"id":"buildings","type":"fill","source":"remaply","source-layer":"buildings","minzoom":17,
+              "filter":[">=",["zoom"],["coalesce",["get","min_zoom"],0]]},
+             {"id":"address-numbers","type":"symbol","source":"remaply","source-layer":"addresses",
+              "filter":["all",["has","number"],[">=",["zoom"],["coalesce",["get","min_zoom"],0]]]},
+             {"id":"roads","type":"line","source":"remaply","source-layer":"roads",
+              "filter":[">=",["zoom"],["coalesce",["get","min_zoom"],0]]}]}
+        """.trimIndent()
+        val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply")).jsonObject["layers"]!!
+            .jsonArray.associateBy { it.jsonObject["id"]!!.jsonPrimitive.content }
+        assertEquals(15.0, MapSettings.initialCamera.zoom)
+        val buildings = layers.getValue("buildings").jsonObject
+        assertEquals(
+            """[">=",["zoom"],["coalesce",["min",["number",["get","min_zoom"],15.0],15.0],0]]""",
+            buildings["filter"].toString(),
+        )
+        assertEquals(15.0, buildings["minzoom"]!!.jsonPrimitive.content.toDouble())
+        assertEquals(
+            """["all",["has","number"],[">=",["zoom"],["coalesce",["min",["number",["get","min_zoom"],15.0],15.0],0]]]""",
+            layers.getValue("address-numbers").jsonObject["filter"].toString(),
+        )
+        // Other layers keep their zooms.
+        assertEquals(
+            """[">=",["zoom"],["coalesce",["get","min_zoom"],0]]""",
+            layers.getValue("roads").jsonObject["filter"].toString(),
+        )
+        // The navigation copies are made from the new zooms.
+        assertTrue("buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX in layers)
     }
 
     @Test

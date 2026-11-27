@@ -6,6 +6,18 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-27
+
+### Added
+
+- `Remaply.buildingMinZoom` and `Remaply.addressNumberMinZoom`: the zoom from which the map shows
+  buildings and building numbers. Both default to 15, the first zoom the tiles have them in, so they
+  show when the map opens. Null keeps the tiles' own zooms (17 and 18).
+
+### Changed
+
+- The map opens at zoom 15 over Suva (`MapSettings.initialCamera`), with buildings and numbers.
+
 ## [0.1.1] - 2026-11-27
 
 ### Added

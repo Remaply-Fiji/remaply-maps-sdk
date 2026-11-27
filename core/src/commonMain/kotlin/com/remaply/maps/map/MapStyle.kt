@@ -38,8 +38,17 @@ object MapSettings {
     /** Id of the vector tile source in the style file. Its URL is replaced with the API this app uses. */
     const val SOURCE = "remaply"
 
-    /** Start position before the user's location is known. Suva, Fiji: the data covers Fiji first. */
-    val initialCamera = MapCamera(center = LatLon(-18.1416, 178.4419), zoom = 12.0)
+    /**
+     * Start position before the user's location is known. Suva, Fiji: the data covers Fiji first.
+     * At [BUILDING_MIN_ZOOM], so buildings and their numbers show when the map opens.
+     */
+    val initialCamera = MapCamera(center = LatLon(-18.1416, 178.4419), zoom = 15.0)
+
+    /** Default of `Remaply.buildingMinZoom`: the first zoom the tiles have buildings in. */
+    const val BUILDING_MIN_ZOOM = 15.0
+
+    /** Default of `Remaply.addressNumberMinZoom`: the first zoom the tiles have building numbers in. */
+    const val ADDRESS_NUMBER_MIN_ZOOM = 15.0
 
     /**
      * Label fonts, for styles whose `glyphs` MapLibre Native cannot load (Remaply's default style
@@ -137,7 +146,13 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
         return null
     }
 
-    internal fun prepareStyle(styleText: String, tileJson: TileJson, tileset: String): String {
+    internal fun prepareStyle(
+        styleText: String,
+        tileJson: TileJson,
+        tileset: String,
+        buildingMinZoom: Double? = RemaplyConfig.buildingMinZoom,
+        addressNumberMinZoom: Double? = RemaplyConfig.addressNumberMinZoom,
+    ): String {
         val style = runCatching { client.json.parseToJsonElement(styleText).jsonObject }.getOrNull()
         val sources = style?.get("sources") as? JsonObject
         if (style == null || style["version"]?.jsonPrimitive?.intOrNull != 8 || sources?.get(MapSettings.SOURCE) == null) {
@@ -156,9 +171,47 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
         style["sprite"]?.let { updated["sprite"] = spriteOnApi(it) }
         val glyphs = style["glyphs"]?.jsonPrimitive?.contentOrNull
         if (glyphs == null || !glyphs.startsWith("http")) updated["glyphs"] = JsonPrimitive(MapSettings.FALLBACK_GLYPHS)
-        (style["layers"] as? JsonArray)?.let { updated["layers"] = withNavigationLayers(it) }
+        (style["layers"] as? JsonArray)?.let { layers ->
+            val earlier = withMinZooms(layers, mapOf(MapSettings.BUILDING_SOURCE_LAYER to buildingMinZoom, MapSettings.ADDRESS_SOURCE_LAYER to addressNumberMinZoom))
+            updated["layers"] = withNavigationLayers(earlier)
+        }
         return JsonObject(updated).toString()
     }
+
+    /**
+     * Building and building-number layers from at most the zoom set for their tile layer
+     * ([zooms], null: unchanged): each feature shows from the lower of its own `min_zoom` and that
+     * zoom, and a layer `minzoom` above it is lowered to it.
+     */
+    private fun withMinZooms(layers: JsonArray, zooms: Map<String, Double?>): JsonArray = JsonArray(
+        layers.map { layer ->
+            val obj = layer as? JsonObject ?: return@map layer
+            if ((obj["source"] as? JsonPrimitive)?.contentOrNull != MapSettings.SOURCE) return@map layer
+            val sourceLayer = (obj["source-layer"] as? JsonPrimitive)?.contentOrNull ?: return@map layer
+            val zoom = zooms[sourceLayer] ?: return@map layer
+            val updated = obj.toMutableMap()
+            obj["filter"]?.let { updated["filter"] = capMinZoom(it, zoom) }
+            (obj["minzoom"] as? JsonPrimitive)?.doubleOrNull?.takeIf { it > zoom }?.let { updated["minzoom"] = JsonPrimitive(zoom) }
+            JsonObject(updated)
+        },
+    )
+
+    /** Every `["get", "min_zoom"]` in [expression] becomes `min(min_zoom, zoom)` ([zoom] when the feature has none). */
+    private fun capMinZoom(expression: JsonElement, zoom: Double): JsonElement {
+        if (expression !is JsonArray) return expression
+        if (isGetMinZoom(expression)) {
+            return buildJsonArray {
+                add(JsonPrimitive("min"))
+                add(buildJsonArray { add(JsonPrimitive("number")); add(expression); add(JsonPrimitive(zoom)) })
+                add(JsonPrimitive(zoom))
+            }
+        }
+        return JsonArray(expression.map { capMinZoom(it, zoom) })
+    }
+
+    private fun isGetMinZoom(expression: JsonArray): Boolean = expression.size == 2 &&
+        (expression[0] as? JsonPrimitive)?.contentOrNull == "get" &&
+        (expression[1] as? JsonPrimitive)?.contentOrNull == "min_zoom"
 
     /**
      * After each building and building-number layer, a hidden copy that shows its features one
@@ -188,10 +241,7 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
     /** Every `["get", "min_zoom"]` in [expression] becomes `min_zoom - 1` (0 when the feature has none). */
     private fun oneZoomEarlier(expression: JsonElement): JsonElement {
         if (expression !is JsonArray) return expression
-        val isMinZoom = expression.size == 2 &&
-            (expression[0] as? JsonPrimitive)?.contentOrNull == "get" &&
-            (expression[1] as? JsonPrimitive)?.contentOrNull == "min_zoom"
-        if (isMinZoom) {
+        if (isGetMinZoom(expression)) {
             return buildJsonArray {
                 add(JsonPrimitive("-"))
                 add(buildJsonArray { add(JsonPrimitive("to-number")); add(expression); add(JsonPrimitive(1)) })

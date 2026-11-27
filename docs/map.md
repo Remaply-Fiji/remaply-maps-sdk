@@ -63,7 +63,7 @@ Route lines are drawn under the map's labels, so street names stay readable.
 
 ## The camera
 
-The map opens at `initialCamera` (Android) or Suva, Fiji. To move it, pass a **new** `MapFocus`:
+The map opens at `initialCamera` (Android) or Suva, Fiji, at zoom 15. To move it, pass a **new** `MapFocus`:
 
 ```kotlin
 focus = MapFocus.Point(place.location, zoom = 16.0)        // fly to a point
@@ -99,6 +99,23 @@ has location permission. The map does not ask for permission:
 
 To draw a position you track yourself, pass `puck = MapPuck(location, bearing, accuracyM)`
 (bearing `-1` for a dot).
+
+## Buildings and building numbers
+
+The map shows buildings and their numbers from zoom 15, so they are there when the map opens. The
+tiles have them from zoom 15 only, so a lower zoom shows nothing more. To change it, before the map
+loads its style:
+
+```kotlin
+Remaply.buildingMinZoom = 16.0        // buildings from zoom 16
+Remaply.addressNumberMinZoom = 17.0   // numbers from zoom 17
+Remaply.addressNumberMinZoom = null   // the tiles' own zooms (numbers from 18)
+```
+
+In Swift: `Remaply.shared.buildingMinZoom = KotlinDouble(value: 16)`.
+
+Crowded numbers are thinned out by label collision. While navigating, both show one zoom level
+earlier still (see [Navigation](navigation.md#the-navigation-camera)).
 
 ## Another map style
 
