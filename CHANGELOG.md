@@ -6,6 +6,27 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-27
+
+### Added
+
+- `NavigationCamera`: the standard navigation camera for every app on the Remaply map (zoom 17 in
+  town, 16 from 60 km/h, 15.5 from 90 km/h; tilt 50°; puck low on the screen), with
+  `visibleLayers` for navigation mode.
+- `Style.setNavigationLabels` (Android) and `MLNStyle.setNavigationLabels` (iOS), for apps that
+  drive MapLibre themselves: buildings and building numbers at the navigation camera's zoom.
+- `MapPuck.speedMps`. `RemaplyNavigator` fills it, and the follow camera zooms out with it.
+
+### Changed
+
+- The style loader also adds a navigation copy of the building layers, so buildings stay visible
+  when the navigation camera zooms out at speed.
+
+### Fixed
+
+- iOS: the map style never loaded when the style's host serves its own fonts. The font check read
+  a binary glyph file as text, which throws on Kotlin/Native.
+
 ## [0.1.0] - 2026-11-26
 
 First release, for Android (Jetpack Compose) and iOS (SwiftUI).

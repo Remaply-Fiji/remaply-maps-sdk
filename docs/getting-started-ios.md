@@ -10,12 +10,12 @@ In Xcode: *File › Add Package Dependencies…*, enter
 https://github.com/Remaply-Fiji/remaply-maps-sdk
 ```
 
-choose *Up to Next Major Version* from `0.1.0`, and add the **RemaplyMaps** product to your app
+choose *Up to Next Major Version* from `0.1.1`, and add the **RemaplyMaps** product to your app
 target. In a `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Remaply-Fiji/remaply-maps-sdk", from: "0.1.0"),
+    .package(url: "https://github.com/Remaply-Fiji/remaply-maps-sdk", from: "0.1.1"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: [.product(name: "RemaplyMaps", package: "remaply-maps-sdk")]),

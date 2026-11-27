@@ -59,7 +59,11 @@ data class MapPuck(
     /** Degrees clockwise from north; negative when unknown. */
     val bearing: Double = -1.0,
     val accuracyM: Double = 0.0,
-)
+    /** Metres per second; null when unknown. Sets the follow camera's zoom ([NavigationCamera.zoom]). */
+    val speedMps: Double? = null,
+) {
+    constructor(location: LatLon, bearing: Double, accuracyM: Double) : this(location, bearing, accuracyM, null)
+}
 
 object MapGeometry {
     /**

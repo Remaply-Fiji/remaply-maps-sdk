@@ -6,6 +6,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
@@ -53,7 +54,13 @@ internal class RemaplyClient(private val httpClient: HttpClient) {
 
     /** GET an absolute URL and return the body. The API headers are only sent to the API's host. */
     @Throws(Exception::class)
-    suspend fun getText(url: String): String {
+    suspend fun getText(url: String): String = fetch(url).bodyAsText()
+
+    /** GET an absolute URL and return the body as bytes, for binary files (glyphs, tiles). */
+    @Throws(Exception::class)
+    suspend fun getBytes(url: String): ByteArray = fetch(url).readRawBytes()
+
+    private suspend fun fetch(url: String): HttpResponse {
         val toApi = runCatching { Url(url).host.lowercase() == host }.getOrDefault(false)
         if (toApi && !RemaplyConfig.isRemaplyConfigured) {
             throw RemaplyApiException(0, "missing_api_key", "No Remaply API key: set REMAPLY_API_KEY. $API_KEY_HELP")
@@ -63,7 +70,7 @@ internal class RemaplyClient(private val httpClient: HttpClient) {
             if (toApi) requestHeaders.forEach { (name, value) -> header(name, value) }
         }
         ensureSuccess(response)
-        return response.bodyAsText()
+        return response
     }
 
     fun url(path: String, params: Map<String, Any?> = emptyMap()): String =

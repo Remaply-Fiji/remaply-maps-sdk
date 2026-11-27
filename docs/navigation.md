@@ -118,6 +118,46 @@ true, navigating = true, routes = ...)`.
 
 `RouteSimulator(route)` produces fixes along a route, if you want to simulate with your own UI.
 
+### The navigation camera
+
+Every app on the Remaply map should drive with the same camera, so buildings and their numbers are
+visible on the way. `RemaplyMap` and `RemaplyMapView` use it with `follow = true`; if you drive
+MapLibre yourself, use `NavigationCamera` and turn on the navigation labels:
+
+| | |
+|---|---|
+| `NavigationCamera.zoom(speedMps)` | 17 below 60 km/h, 16 below 90 km/h, then 15.5 |
+| `NavigationCamera.TILT` | 50° |
+| `NavigationCamera.PUCK_OFFSET` | Share of the free map height above the puck (0.45): the puck sits low, the road ahead shows |
+
+The tiles show buildings from zoom 17 and building numbers from zoom 18. The style loader adds a
+hidden copy of those layers that shows them one zoom level earlier; navigation mode shows the copies
+instead of the originals:
+
+```kotlin
+// Android, your own MapLibre map: when the style has loaded, and when navigation starts or ends
+map.style?.setNavigationLabels(navigating = true)
+map.easeCamera(
+    CameraUpdateFactory.newCameraPosition(
+        CameraPosition.Builder()
+            .target(LatLng(puck.location.lat, puck.location.lon))
+            .zoom(NavigationCamera.zoom(puck.speedMps))
+            .tilt(NavigationCamera.TILT)
+            .bearing(puck.bearing)
+            .build(),
+    ),
+    1_000,
+)
+```
+
+```swift
+// iOS, your own MLNMapView
+mapView.style?.setNavigationLabels(true)
+let zoom = NavigationCamera.shared.zoom(speedMps: puck.speedMps)
+```
+
+`state.puck` from `RemaplyNavigator` carries the speed.
+
 ### How it works
 
 - Each fix is matched to the route line, preferring the road ahead and the direction of travel, so a

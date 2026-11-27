@@ -13,7 +13,7 @@ Both take the same things:
 | `showUserLocation` / `showsUserLocation` | Draw the device's position as a dot, when the app has location permission |
 | `focus` | `MapFocus`: move the camera |
 | `follow` | Keep the camera on `puck`, rotated and tilted (navigation) |
-| `navigating` | Navigation mode: building numbers from zoom 17, no compass |
+| `navigating` | Navigation mode: buildings and building numbers at the navigation camera's zoom (see [Navigation](navigation.md#the-navigation-camera)), no compass |
 | `contentPadding` / `insets` | Space covered by your own panels |
 | `onMapClick`/`onMapTap`, `onMapLongClick`/`onMapLongPress`, `onMarkerClick`/`onMarkerTap`, `onRouteClick`/`onRouteTap` | Taps |
 | `onCameraIdle` | The camera stopped moving (also once after loading), with a `MapCamera` |

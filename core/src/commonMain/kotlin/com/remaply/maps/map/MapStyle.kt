@@ -51,13 +51,21 @@ object MapSettings {
     /** Tile layer of building numbers (addresses). Each feature has a `min_zoom`, 18 in the current tiles. */
     const val ADDRESS_SOURCE_LAYER = "addresses"
 
+    /** Tile layer of buildings. Each feature has a `min_zoom`, 17 in the current tiles. */
+    const val BUILDING_SOURCE_LAYER = "buildings"
+
     /**
-     * Suffix of the navigation copies of the building-number layers (see
-     * [MapStyleLoader.prepareStyle]). The map views show them, and hide the originals, while
-     * navigating: the follow camera is at zoom 17, a level below the numbers' own `min_zoom`.
+     * Suffix of the navigation copies of the building and building-number layers (see
+     * [MapStyleLoader.prepareStyle]): each shows its features one zoom level before their own
+     * `min_zoom`. The map views show them, and hide the originals, while navigating, so buildings
+     * and their numbers are visible from the [NavigationCamera] zooms. See
+     * [NavigationCamera.visibleLayers].
      */
     const val NAVIGATION_LAYER_SUFFIX = "-app-navigation"
 }
+
+/** Tile layers whose style layers get a navigation copy (see [MapSettings.NAVIGATION_LAYER_SUFFIX]). */
+private val NAVIGATION_SOURCE_LAYERS = setOf(MapSettings.ADDRESS_SOURCE_LAYER, MapSettings.BUILDING_SOURCE_LAYER)
 
 // Copy of the GET /v1/tiles/{tileset}.json contract (app/features/tiles/schemas.py in the API).
 @Serializable
@@ -107,7 +115,9 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
         val font = firstFont(style) ?: return styleJson
         val probe = glyphs.replace("{fontstack}", font.replace(" ", "%20")).replace("{range}", "0-255")
         val reachable = try {
-            client.getText(probe)
+            // Glyphs are binary: read as bytes. As text, Kotlin/Native (iOS) throws on the
+            // invalid UTF-8 and every style load failed.
+            client.getBytes(probe)
             true
         } catch (e: RemaplyApiException) {
             false
@@ -146,24 +156,24 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
         style["sprite"]?.let { updated["sprite"] = spriteOnApi(it) }
         val glyphs = style["glyphs"]?.jsonPrimitive?.contentOrNull
         if (glyphs == null || !glyphs.startsWith("http")) updated["glyphs"] = JsonPrimitive(MapSettings.FALLBACK_GLYPHS)
-        (style["layers"] as? JsonArray)?.let { updated["layers"] = withNavigationAddressLayers(it) }
+        (style["layers"] as? JsonArray)?.let { updated["layers"] = withNavigationLayers(it) }
         return JsonObject(updated).toString()
     }
 
     /**
-     * After each building-number layer, a hidden copy that shows numbers one zoom level before
-     * their `min_zoom`, for navigation (see [MapSettings.NAVIGATION_LAYER_SUFFIX]). Found by
-     * source layer, not by id, so a restyled map keeps working. Symbol collision still thins out
-     * crowded numbers.
+     * After each building and building-number layer, a hidden copy that shows its features one
+     * zoom level before their `min_zoom`, for navigation (see [MapSettings.NAVIGATION_LAYER_SUFFIX]).
+     * Found by source layer, not by id, so a restyled map keeps working. Symbol collision still
+     * thins out crowded numbers.
      */
-    private fun withNavigationAddressLayers(layers: JsonArray): JsonArray = JsonArray(
+    private fun withNavigationLayers(layers: JsonArray): JsonArray = JsonArray(
         layers.flatMap { layer ->
             val obj = layer as? JsonObject
-            val isAddresses = obj != null &&
-                (obj["type"] as? JsonPrimitive)?.contentOrNull == "symbol" &&
-                (obj["source-layer"] as? JsonPrimitive)?.contentOrNull == MapSettings.ADDRESS_SOURCE_LAYER
+            val sourceLayer = (obj?.get("source-layer") as? JsonPrimitive)?.contentOrNull
+            val isCopied = obj != null && (obj["source"] as? JsonPrimitive)?.contentOrNull == MapSettings.SOURCE &&
+                sourceLayer in NAVIGATION_SOURCE_LAYERS
             val id = (obj?.get("id") as? JsonPrimitive)?.contentOrNull
-            if (!isAddresses || id == null) return@flatMap listOf(layer)
+            if (!isCopied || id == null || id.endsWith(MapSettings.NAVIGATION_LAYER_SUFFIX)) return@flatMap listOf(layer)
             val copy = obj.toMutableMap()
             copy["id"] = JsonPrimitive(id + MapSettings.NAVIGATION_LAYER_SUFFIX)
             obj["filter"]?.let { copy["filter"] = oneZoomEarlier(it) }

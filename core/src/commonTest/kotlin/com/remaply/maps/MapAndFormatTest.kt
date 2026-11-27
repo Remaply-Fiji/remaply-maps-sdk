@@ -7,6 +7,7 @@ import com.remaply.maps.geo.LatLon
 import com.remaply.maps.map.MapBounds
 import com.remaply.maps.map.MapGeometry
 import com.remaply.maps.map.MapSettings
+import com.remaply.maps.map.NavigationCamera
 import com.remaply.maps.map.MapStyleException
 import com.remaply.maps.map.MapStyleLoader
 import com.remaply.maps.map.TileJson
@@ -183,6 +184,50 @@ class MapStyleTest {
         )
         // The original is unchanged.
         assertNull(layers[1].jsonObject["layout"]!!.jsonObject["visibility"])
+    }
+
+    @Test
+    fun addsAHiddenNavigationCopyOfTheBuildingsOneZoomEarlier() {
+        val style = """
+            {"version":8,"sources":{"remaply":{"type":"vector"},"other":{"type":"vector"}},"layers":[
+             {"id":"buildings","type":"fill","source":"remaply","source-layer":"buildings",
+              "filter":[">=",["zoom"],["coalesce",["get","min_zoom"],0]]},
+             {"id":"other-buildings","type":"fill","source":"other","source-layer":"buildings"}]}
+        """.trimIndent()
+        val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply")).jsonObject["layers"]!!.jsonArray
+        assertEquals(
+            listOf("buildings", "buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX, "other-buildings"),
+            layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
+        )
+        val copy = layers[1].jsonObject
+        assertEquals("none", copy["layout"]!!.jsonObject["visibility"]!!.jsonPrimitive.content)
+        assertEquals(
+            """[">=",["zoom"],["coalesce",["-",["to-number",["get","min_zoom"],1],1],0]]""",
+            copy["filter"].toString(),
+        )
+    }
+
+    @Test
+    fun navigationCameraStaysAtBuildingZoomInTown() {
+        assertEquals(17.0, NavigationCamera.zoom(null))
+        assertEquals(17.0, NavigationCamera.zoom(-1.0))
+        assertEquals(17.0, NavigationCamera.zoom(59.0 / 3.6))
+        assertEquals(16.0, NavigationCamera.zoom(60.0 / 3.6))
+        assertEquals(15.5, NavigationCamera.zoom(100.0 / 3.6))
+    }
+
+    @Test
+    fun navigationLabelsSwapTheCopiesAndTheirOriginals() {
+        val suffix = MapSettings.NAVIGATION_LAYER_SUFFIX
+        val ids = listOf("roads", "buildings", "buildings$suffix", "address-numbers", "address-numbers$suffix", "pois")
+        assertEquals(
+            mapOf("buildings" to false, "buildings$suffix" to true, "address-numbers" to false, "address-numbers$suffix" to true),
+            NavigationCamera.visibleLayers(ids, navigating = true),
+        )
+        assertEquals(
+            mapOf("buildings" to true, "buildings$suffix" to false, "address-numbers" to true, "address-numbers$suffix" to false),
+            NavigationCamera.visibleLayers(ids, navigating = false),
+        )
     }
 
     @Test

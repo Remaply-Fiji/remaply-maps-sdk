@@ -52,8 +52,7 @@ struct MapRepresentable: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, MLNMapViewDelegate {
-        static let followZoom = 17.0
-        static let followPitch: CGFloat = 50
+        static let followPitch = CGFloat(NavigationCamera.shared.TILT)
 
         static let placeholderStyle =
             ##"{"version":8,"sources":{},"layers":[{"id":"background","type":"background","paint":{"background-color":"#e9eef0"}}]}"##
@@ -131,7 +130,7 @@ struct MapRepresentable: UIViewRepresentable {
             var insets = props.insets
             if props.follow && props.puck != nil {
                 let free = view.bounds.height - insets.top - insets.bottom
-                insets.top += max(0, free * 0.45)
+                insets.top += max(0, free * CGFloat(NavigationCamera.shared.PUCK_OFFSET))
             }
             return insets
         }
@@ -178,11 +177,12 @@ struct MapRepresentable: UIViewRepresentable {
             let heading = puck.bearing >= 0 ? puck.bearing : view.direction
             let first = !following
             following = true
-            // On iOS the camera's altitude sets the zoom; work it out for zoom 17 at this tilt.
+            // On iOS the camera's altitude sets the zoom; work it out for the navigation zoom at this tilt.
             let coordinate = puck.location.coordinate
+            let zoom = NavigationCamera.shared.zoom(speedMps: puck.speedMps)
             let camera = MLNMapCamera(
                 lookingAtCenter: coordinate,
-                altitude: MLNAltitudeForZoomLevel(Self.followZoom, Self.followPitch, coordinate.latitude, view.bounds.size),
+                altitude: MLNAltitudeForZoomLevel(zoom, Self.followPitch, coordinate.latitude, view.bounds.size),
                 pitch: Self.followPitch,
                 heading: heading
             )
@@ -233,17 +233,9 @@ struct MapRepresentable: UIViewRepresentable {
             source(Ids.puck)?.shape = MLNShapeCollectionFeature(shapes: features)
         }
 
-        /// Swap the building-number layers for their navigation copies, or back.
+        /// Swap the building and building-number layers for their navigation copies, or back.
         private func setNavigationLabels(_ on: Bool, in view: MLNMapView) {
-            guard let style = view.style else { return }
-            let suffix = MapSettings.shared.NAVIGATION_LAYER_SUFFIX
-            for layer in style.layers {
-                if layer.identifier.hasSuffix(suffix) {
-                    layer.isVisible = on
-                } else if style.layer(withIdentifier: layer.identifier + suffix) != nil {
-                    layer.isVisible = !on
-                }
-            }
+            view.style?.setNavigationLabels(on)
         }
 
         private func addAppLayers(to style: MLNStyle) {

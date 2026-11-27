@@ -286,7 +286,7 @@ class RemaplyNavigator(
             _state.value = current.copy(
                 status = NavigationStatus.ARRIVED,
                 destinations = destinations.takeLast(1),
-                puck = MapPuck(progress.position, progress.bearing, fix.accuracyM),
+                puck = MapPuck(progress.position, progress.bearing, fix.accuracyM, fix.speedMps.takeIf { it >= 0 }),
                 remainingLine = emptyList(),
                 distanceRemainingM = 0.0,
                 durationRemainingS = 0.0,
@@ -317,7 +317,7 @@ class RemaplyNavigator(
             distanceRemainingM = progress.distanceRemainingM,
             durationRemainingS = progress.durationRemainingS,
             speedKmh = speedKmh,
-            puck = MapPuck(progress.position, progress.bearing, fix.accuracyM),
+            puck = MapPuck(progress.position, progress.bearing, fix.accuracyM, fix.speedMps.takeIf { it >= 0 }),
             remainingLine = tracker.remainingLine(progress.along),
             isOffRoute = progress.isOffRoute,
             isWaitingForLocation = false,

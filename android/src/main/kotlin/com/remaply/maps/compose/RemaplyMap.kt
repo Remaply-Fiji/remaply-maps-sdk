@@ -40,6 +40,7 @@ import com.remaply.maps.map.MapMarker
 import com.remaply.maps.map.MapPuck
 import com.remaply.maps.map.MapRoute
 import com.remaply.maps.map.MapSettings
+import com.remaply.maps.map.NavigationCamera
 import com.remaply.maps.map.MapStyleState
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -343,21 +344,7 @@ private class MapRenderer(
         navigating = on
         map?.uiSettings?.isCompassEnabled = !on
         setOrnamentPadding(padding)
-        setNavigationLabels(on)
-    }
-
-    /** Swap the building-number layers for their navigation copies, or back. */
-    private fun setNavigationLabels(on: Boolean) {
-        val style = style ?: return
-        val suffix = MapSettings.NAVIGATION_LAYER_SUFFIX
-        for (layer in style.layers) {
-            val visible = when {
-                layer.id.endsWith(suffix) -> on
-                style.getLayer(layer.id + suffix) != null -> !on
-                else -> continue
-            }
-            layer.setProperties(PropertyFactory.visibility(if (visible) Property.VISIBLE else Property.NONE))
-        }
+        style?.setNavigationLabels(on)
     }
 
     fun setOrnamentPadding(padding: IntArray) {
@@ -427,11 +414,11 @@ private class MapRenderer(
         following = true
         // The puck sits low on the screen, so the road ahead is visible.
         val height = mapView.height.toDouble()
-        val top = (padding[1] + (height - padding[1] - padding[3]) * 0.45).coerceAtLeast(0.0)
+        val top = (padding[1] + (height - padding[1] - padding[3]) * NavigationCamera.PUCK_OFFSET).coerceAtLeast(0.0)
         val position = CameraPosition.Builder()
             .target(puck.location.toLatLng())
-            .zoom(FOLLOW_ZOOM)
-            .tilt(FOLLOW_TILT)
+            .zoom(NavigationCamera.zoom(puck.speedMps))
+            .tilt(NavigationCamera.TILT)
             .bearing(if (puck.bearing >= 0) puck.bearing else map.cameraPosition.bearing)
             .padding(padding[0].toDouble(), top, padding[2].toDouble(), padding[3].toDouble())
             .build()
@@ -538,8 +525,6 @@ private class MapRenderer(
         const val PUCK_LAYER = "app-puck-layer"
         const val FLY_MS = 800
         const val FOLLOW_MS = 1_000
-        const val FOLLOW_ZOOM = 17.0
-        const val FOLLOW_TILT = 50.0
     }
 }
 
