@@ -148,7 +148,8 @@ The style needs a vector source named `remaply`; the SDK points it at the Remapl
 ## Attribution
 
 The map shows an ⓘ button with the data attribution (Remaply, Overture Maps Foundation,
-OpenStreetMap contributors, ESA WorldCover). The data licences require it: do not hide it.
+OpenStreetMap contributors, ESA WorldCover). The data licences require it: do not hide it. See
+[Licensing and attribution](licensing.md).
 
 ## MapLibre's network client
 

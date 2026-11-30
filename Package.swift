@@ -1,4 +1,6 @@
 // swift-tools-version: 5.9
+// Copyright 2026 Remaply
+// SPDX-License-Identifier: Apache-2.0
 //
 // Remaply Maps SDK for iOS. Lives at the repository root so apps can add the package by its git URL:
 // https://github.com/Remaply-Fiji/remaply-maps-sdk

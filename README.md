@@ -101,6 +101,7 @@ and set `REMAPLY_API_KEY` as a build setting (or in an `.xcconfig`). See
 - [Navigation](docs/navigation.md): the navigation screen, simulation, building your own UI
 - [Troubleshooting](docs/troubleshooting.md)
 - [Architecture](docs/architecture.md): how the SDK is built
+- [Licensing and attribution](docs/licensing.md): what your app must include
 - [Releasing](docs/releasing.md): for maintainers
 
 ## Samples
@@ -115,5 +116,16 @@ Both show a map with place search, and navigation (real or simulated) to the pla
 
 ## License
 
-[Apache-2.0](LICENSE). Map data © Remaply, © Overture Maps Foundation, © OpenStreetMap contributors,
-© ESA WorldCover. The map keeps its attribution button visible; do not hide it.
+Copyright 2026 Remaply. The SDK source code is licensed under [Apache-2.0](LICENSE); see
+[NOTICE](NOTICE).
+
+The licence covers the code only. Using the Remaply API, tiles and data needs an API key and is
+governed by the Remaply Terms of Service, and the licence grants no rights to the Remaply name or
+logo.
+
+Map data © Remaply, © OpenStreetMap contributors (ODbL), © Overture Maps Foundation,
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA
+WorldCover consortium (CC BY 4.0). The map keeps its attribution button visible; do not hide it.
+
+What your app must include: [Licensing and attribution](docs/licensing.md). Third-party software:
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

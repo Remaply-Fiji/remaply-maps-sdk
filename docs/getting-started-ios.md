@@ -117,6 +117,11 @@ The core is written in Kotlin and exposed to Swift. A few things look different 
 - Enums are classes with lower-case cases: `TravelProfile.car`, `Maneuver.right`.
 - The full Kotlin API is under `Remaply.shared`, e.g. `Remaply.shared.createNavigator()`.
 
+## Licences and attribution
+
+Keep the map's attribution button visible, and list the SDK and its dependencies in your app's
+licences screen. See [Licensing and attribution](licensing.md).
+
 ## Sample
 
 [`samples/ios`](../samples/ios): a map with search, and navigation to the picked place.
