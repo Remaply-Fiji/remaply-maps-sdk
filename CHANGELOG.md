@@ -6,6 +6,8 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
 ### Security
 
 - The API key is sent only to the API's exact origin (scheme, host and port), never over plain
