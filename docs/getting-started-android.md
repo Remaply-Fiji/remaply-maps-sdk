@@ -121,6 +121,11 @@ These are `suspend` functions. More in [Search and directions](search-and-direct
 
 The SDK ships its R8 rules; there is nothing to add.
 
+## Licences and attribution
+
+Keep the map's attribution button visible, and list the SDK and its dependencies in your app's
+licences screen. See [Licensing and attribution](licensing.md).
+
 ## Sample
 
 [`samples/android`](../samples/android): a map with search, and navigation to the picked place.

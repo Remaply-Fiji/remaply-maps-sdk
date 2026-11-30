@@ -15,8 +15,11 @@ cp -R "$built" ios/Frameworks/
 
 mkdir -p build/release
 rm -f build/release/RemaplyCore.xcframework.zip
-# The zip's top level must be the .xcframework folder, as SwiftPM expects.
+# The zip's top level must be the .xcframework folder, as SwiftPM expects. The licence files sit
+# next to it: the framework contains Remaply's code and statically linked Apache-2.0 libraries, and
+# Apache-2.0 §4 requires the licence and notices to go with every copy.
 (cd core/build/XCFrameworks/release && zip -qry "$OLDPWD/build/release/RemaplyCore.xcframework.zip" RemaplyCore.xcframework)
+zip -qj build/release/RemaplyCore.xcframework.zip LICENSE NOTICE THIRD-PARTY-NOTICES.md
 
 checksum=$(swift package compute-checksum build/release/RemaplyCore.xcframework.zip)
 echo "$checksum" > build/release/RemaplyCore.xcframework.zip.checksum

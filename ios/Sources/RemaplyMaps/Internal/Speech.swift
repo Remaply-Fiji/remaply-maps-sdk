@@ -1,3 +1,6 @@
+// Copyright 2026 Remaply
+// SPDX-License-Identifier: Apache-2.0
+
 import AVFoundation
 
 /// Says navigation instructions. The API's instructions are English.
