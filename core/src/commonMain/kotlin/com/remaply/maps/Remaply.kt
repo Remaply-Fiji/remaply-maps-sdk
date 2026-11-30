@@ -5,6 +5,8 @@ package com.remaply.maps
 
 import com.remaply.maps.api.RemaplyClient
 import com.remaply.maps.api.createHttpClient
+import com.remaply.maps.api.isSecretKey
+import com.remaply.maps.api.validatedApiBaseUrl
 import com.remaply.maps.directions.DirectionsController
 import com.remaply.maps.directions.RemaplyDirections
 import com.remaply.maps.map.MapStyleController
@@ -38,13 +40,24 @@ object Remaply {
     /** Use [apiKey] (a publishable `rmp_pk_...` key) instead of the one from the app's configuration. */
     fun configure(apiKey: String) = configure(apiKey, DEFAULT_API_BASE_URL)
 
-    /** Use [apiKey] with another Remaply API, such as a staging environment. */
+    /**
+     * Use [apiKey] with another Remaply API, such as a staging environment.
+     *
+     * [apiBaseUrl] must be `https://` (`http://` only for localhost or the Android emulator's
+     * `10.0.2.2`): over plain HTTP the key would travel in clear text. Another URL is a programming
+     * error and throws [IllegalArgumentException].
+     */
     fun configure(apiKey: String, apiBaseUrl: String) {
+        val baseUrl = validatedApiBaseUrl(apiBaseUrl)
         RemaplyConfig.explicitApiKey = apiKey.trim()
-        RemaplyConfig.remaplyApiBaseUrl = apiBaseUrl.trim().trimEnd('/')
+        RemaplyConfig.remaplyApiBaseUrl = baseUrl
     }
 
-    /** True when an API key was found or set. Without one, every request fails with `missing_api_key`. */
+    /**
+     * True when a publishable API key was found or set. Without one, every request fails with
+     * `missing_api_key`. A secret key (`rmp_sk_...`) does not count: the SDK never sends it, and
+     * requests fail with `secret_api_key`.
+     */
     val isConfigured: Boolean get() = RemaplyConfig.isRemaplyConfigured
 
     /**
@@ -114,12 +127,25 @@ object Remaply {
     fun createMapStyleController(): MapStyleController = MapStyleController(mapStyle)
 
     /**
-     * Host of the Remaply API. Map views add [mapRequestHeaders] to MapLibre's own requests (tiles,
-     * sprites) for this host only.
+     * Host of the Remaply API. Internal to the SDK's map views; use [isMapRequestToApi], which also
+     * checks the scheme and port.
      */
+    @InternalRemaplyApi
+    @Deprecated("Matches the host only. Use isMapRequestToApi(url).", ReplaceWith("isMapRequestToApi(url)"))
     val mapRequestHost: String? get() = client.host
 
-    /** The API key and app identity headers, for MapLibre's requests to [mapRequestHost]. */
+    /**
+     * True when [url] is on the Remaply API's origin (scheme, host and port): the only map
+     * requests the map views add [mapRequestHeaders] to.
+     */
+    @InternalRemaplyApi
+    fun isMapRequestToApi(url: String): Boolean = client.isApiUrl(url)
+
+    /**
+     * The API key and app identity headers, for MapLibre's requests that [isMapRequestToApi].
+     * Internal to the SDK's map views: never log these or send them anywhere else.
+     */
+    @InternalRemaplyApi
     val mapRequestHeaders: Map<String, String> get() = client.requestHeaders
 
     internal val client: RemaplyClient by lazy { RemaplyClient(createHttpClient()) }
@@ -143,8 +169,20 @@ internal object RemaplyConfig {
     val appIdentityHeaders: Map<String, String>
         get() = PlatformEnvironment.identityHeaders() + ("X-Remaply-Sdk" to "${PlatformEnvironment.platformName}/${RemaplyBuild.VERSION}")
 
-    val isRemaplyConfigured: Boolean get() = remaplyApiKey.isNotEmpty()
+    val isRemaplyConfigured: Boolean get() = remaplyApiKey.let { it.isNotEmpty() && !isSecretKey(it) }
+
+    /** True when the key found or set is a secret one, which the SDK refuses to send. */
+    val hasSecretKey: Boolean get() = isSecretKey(remaplyApiKey)
 }
+
+/**
+ * Plumbing between the SDK's own modules (the map views add the API key to MapLibre's requests).
+ * Not part of the public API: it may change in any release, and it exposes the API key.
+ */
+@RequiresOptIn(level = RequiresOptIn.Level.ERROR, message = "Internal to the Remaply Maps SDK. It may change in any release.")
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.PROPERTY, AnnotationTarget.FUNCTION)
+annotation class InternalRemaplyApi
 
 /** What only the platform knows: where the app keeps its API key, and who the app is. */
 internal expect object PlatformEnvironment {

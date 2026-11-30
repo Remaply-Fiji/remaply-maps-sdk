@@ -27,11 +27,21 @@ public enum RemaplySDK {
     }
 
     /// Use `apiKey` with another Remaply API, such as a staging environment.
+    ///
+    /// `apiBaseURL` must be `https://` (`http://` only for `localhost` or `127.0.0.1`): over plain
+    /// HTTP the key would travel in clear text. Another URL is a programming error and stops the app.
     public static func configure(apiKey: String, apiBaseURL: URL) {
+        let scheme = apiBaseURL.scheme?.lowercased()
+        let host = apiBaseURL.host?.lowercased() ?? ""
+        precondition(
+            scheme == "https" || (scheme == "http" && ["localhost", "127.0.0.1", "::1"].contains(host)),
+            "Remaply apiBaseURL must be an https:// URL (http:// only for localhost), not \(apiBaseURL)."
+        )
         Remaply.shared.configure(apiKey: apiKey, apiBaseUrl: apiBaseURL.absoluteString)
     }
 
-    /// True when an API key was found or set.
+    /// True when a publishable API key was found or set. A secret key (`rmp_sk_...`) does not
+    /// count: the SDK never sends it.
     public static var isConfigured: Bool { Remaply.shared.isConfigured }
 
     /// A MapLibre style file to show instead of Remaply's default style. It needs a vector source
