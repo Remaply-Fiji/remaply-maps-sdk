@@ -15,9 +15,21 @@ xcuserdata/
 DerivedData/
 # Built by scripts/build-xcframework.sh; Package.swift uses it when present (local development).
 ios/Frameworks/
-# Secrets
+# Secrets: never commit API keys, signing keys or service credentials.
 .env
+.env.*
 samples/ios/Configuration/Secrets.xcconfig
+Secrets.xcconfig
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+google-services.json
+GoogleService-Info.plist
 
 # A library package: apps resolve their own versions.
 /Package.resolved

@@ -8,12 +8,14 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
-import io.ktor.client.statement.readRawBytes
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
+import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
+import io.ktor.utils.io.readRemaining
+import kotlinx.io.readByteArray
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -35,7 +37,10 @@ class RemaplyApiException(val status: Int, val code: String, message: String) : 
  * goes in `X-Api-Key`, together with the app identity headers for keys restricted to apps.
  * Feature repositories (search, directions, map style) build on [get].
  */
-internal class RemaplyClient(private val httpClient: HttpClient) {
+internal class RemaplyClient(
+    private val httpClient: HttpClient,
+    private val maxResponseBytes: Long = MAX_RESPONSE_BYTES,
+) {
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
     val baseUrl: String get() = RemaplyConfig.remaplyApiBaseUrl.trimEnd('/')
@@ -43,9 +48,22 @@ internal class RemaplyClient(private val httpClient: HttpClient) {
     /** The API's host name, for adding [requestHeaders] to the map's own requests and only those. */
     val host: String? get() = runCatching { Url(baseUrl).host.lowercase() }.getOrNull()?.takeIf { it.isNotEmpty() }
 
-    /** Headers for every request to the API, including the map's style, tile and sprite requests. */
+    /**
+     * True when [url] is on the API's origin (scheme, host and port): the only requests that get
+     * [requestHeaders]. See [isSameApiOrigin].
+     */
+    fun isApiUrl(url: String): Boolean = isSameApiOrigin(baseUrl, url)
+
+    /**
+     * Headers for every request to the API, including the map's style, tile and sprite requests.
+     * A secret key is left out: it must never leave the device.
+     */
     val requestHeaders: Map<String, String>
-        get() = RemaplyConfig.appIdentityHeaders + ("X-Api-Key" to RemaplyConfig.remaplyApiKey)
+        get() {
+            val key = RemaplyConfig.remaplyApiKey
+            val identity = RemaplyConfig.appIdentityHeaders
+            return if (key.isEmpty() || isSecretKey(key)) identity else identity + ("X-Api-Key" to key)
+        }
 
     /**
      * GET [path] (`/v1/search`) with [params]. Null and empty values are dropped; a list repeats
@@ -55,18 +73,24 @@ internal class RemaplyClient(private val httpClient: HttpClient) {
     suspend fun <T> get(path: String, params: Map<String, Any?>, deserializer: DeserializationStrategy<T>): T =
         json.decodeFromString(deserializer, getText(url(path, params)))
 
-    /** GET an absolute URL and return the body. The API headers are only sent to the API's host. */
+    /** GET an absolute URL and return the body. The API headers are only sent to the API's origin. */
     @Throws(Exception::class)
-    suspend fun getText(url: String): String = fetch(url).bodyAsText()
+    suspend fun getText(url: String): String = getBytes(url).decodeToString()
 
     /** GET an absolute URL and return the body as bytes, for binary files (glyphs, tiles). */
     @Throws(Exception::class)
-    suspend fun getBytes(url: String): ByteArray = fetch(url).readRawBytes()
+    suspend fun getBytes(url: String): ByteArray = fetch(url).readCapped()
 
     private suspend fun fetch(url: String): HttpResponse {
-        val toApi = runCatching { Url(url).host.lowercase() == host }.getOrDefault(false)
-        if (toApi && !RemaplyConfig.isRemaplyConfigured) {
-            throw RemaplyApiException(0, "missing_api_key", "No Remaply API key: set REMAPLY_API_KEY. $API_KEY_HELP")
+        val toApi = isApiUrl(url)
+        if (toApi) {
+            val key = RemaplyConfig.remaplyApiKey
+            if (isSecretKey(key)) {
+                throw RemaplyApiException(0, "secret_api_key", "A secret key (rmp_sk_) is set: apps need a publishable rmp_pk_ key. $API_KEY_HELP")
+            }
+            if (key.isEmpty()) {
+                throw RemaplyApiException(0, "missing_api_key", "No Remaply API key: set REMAPLY_API_KEY. $API_KEY_HELP")
+            }
         }
         val response = httpClient.get(url) {
             header("Accept", "application/json")
@@ -74,6 +98,15 @@ internal class RemaplyClient(private val httpClient: HttpClient) {
         }
         ensureSuccess(response)
         return response
+    }
+
+    /** The body, at most [maxResponseBytes]: a larger one fails with `response_too_large`. */
+    private suspend fun HttpResponse.readCapped(): ByteArray {
+        fun tooLarge() = RemaplyApiException(status.value, "response_too_large", "Response larger than $maxResponseBytes bytes")
+        contentLength()?.let { if (it > maxResponseBytes) throw tooLarge() }
+        val bytes = bodyAsChannel().readRemaining(maxResponseBytes + 1).readByteArray()
+        if (bytes.size > maxResponseBytes) throw tooLarge()
+        return bytes
     }
 
     fun url(path: String, params: Map<String, Any?> = emptyMap()): String =
@@ -89,7 +122,7 @@ internal class RemaplyClient(private val httpClient: HttpClient) {
 
     private suspend fun ensureSuccess(response: HttpResponse) {
         if (response.status.isSuccess()) return
-        val body = runCatching { json.parseToJsonElement(response.bodyAsText()).jsonObject["error"]?.jsonObject }
+        val body = runCatching { json.parseToJsonElement(response.readCapped().decodeToString()).jsonObject["error"]?.jsonObject }
             .getOrNull()
         val code = body?.get("code")?.jsonPrimitive?.contentOrNull
         val message = body?.get("message")?.jsonPrimitive?.contentOrNull

@@ -23,7 +23,11 @@ android {
 }
 
 kotlin {
-    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+        // The map views use the core's internal plumbing (Remaply.mapRequestHeaders).
+        optIn.add("com.remaply.maps.InternalRemaplyApi")
+    }
 }
 
 dependencies {

@@ -6,7 +6,7 @@ import MapLibre
 import RemaplyCore
 
 /// Routes MapLibre's requests through a delegate that adds the Remaply headers (API key, app
-/// identity) to requests for the Remaply API host, and only those: tiles and sprites need the key,
+/// identity) to requests for the Remaply API origin, and only those: tiles and sprites need the key,
 /// the font server and other hosts must not get it.
 ///
 /// MapLibre has one network configuration per process: an app that sets its own
@@ -26,7 +26,8 @@ final class MapLibreSetup: NSObject, MLNNetworkConfigurationDelegate, @unchecked
     // Called by MapLibre on background threads, for every request.
     func willSend(_ request: NSMutableURLRequest) -> NSMutableURLRequest {
         let core = Remaply.shared
-        guard let host = core.mapRequestHost, request.url?.host?.lowercased() == host else { return request }
+        // Same origin (scheme, host and port), not just the host: never the key over http://.
+        guard let url = request.url?.absoluteString, core.isMapRequestToApi(url: url) else { return request }
         for (name, value) in core.mapRequestHeaders {
             request.setValue(value, forHTTPHeaderField: name)
         }

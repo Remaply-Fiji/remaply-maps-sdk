@@ -14,7 +14,7 @@ import org.maplibre.android.module.http.HttpRequestUtil
 
 /**
  * Starts MapLibre once per process and routes its requests through a client that adds the Remaply
- * headers (API key, app identity) to requests for the Remaply API host, and only those: tiles and
+ * headers (API key, app identity) to requests for the Remaply API origin, and only those: tiles and
  * sprites need the key, the font server and other hosts must not get it.
  *
  * MapLibre has one HTTP client per process: an app that sets its own with
@@ -40,8 +40,8 @@ internal object MapLibreSetup {
     }
 
     private fun withHeaders(request: Request): Request {
-        val host = Remaply.mapRequestHost ?: return request
-        if (request.url.host.lowercase() != host) return request
+        // Same origin (scheme, host and port), not just the host: never the key over http://.
+        if (!Remaply.isMapRequestToApi(request.url.toString())) return request
         return request.newBuilder().apply { Remaply.mapRequestHeaders.forEach { (name, value) -> header(name, value) } }.build()
     }
 }

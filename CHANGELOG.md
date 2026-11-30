@@ -6,6 +6,28 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-30
+
+### Security
+
+- The API key is sent only to the API's exact origin (scheme, host and port), never over plain
+  `http://` or to another port of the same host. This applies to the SDK's own requests and to the
+  map's tile, sprite and glyph requests on Android and iOS.
+- `configure(apiKey, apiBaseUrl)` rejects any URL that is not `https://` (`http://` only on
+  localhost, `127.0.0.1` and the Android emulator's `10.0.2.2`).
+- Secret keys (`rmp_sk_...`) are never sent. Requests fail with the new error code
+  `secret_api_key`, and `Remaply.isConfigured` is false.
+- Responses larger than 8 MB are refused (`response_too_large`), so a broken or hostile
+  `mapStyleUrl` cannot exhaust memory.
+- iOS: the package ships a privacy manifest (`PrivacyInfo.xcprivacy`) declaring precise location and
+  search history, used for app functionality only, never for tracking.
+
+### Changed
+
+- `Remaply.mapRequestHeaders` and `Remaply.mapRequestHost` are internal plumbing for the map views,
+  now behind the `@InternalRemaplyApi` opt-in (Kotlin). `mapRequestHost` is deprecated in favour of
+  `isMapRequestToApi(url)`, which also checks the scheme and port.
+
 ## [0.2.0] - 2026-11-28
 
 ### Added

@@ -391,6 +391,7 @@ class MapStyleController(private val repository: MapStyleLoader) {
 
 /** Copy for a style that cannot load, as `errorMessage` in the web app's MapView. */
 fun mapErrorMessage(error: Throwable): String = when {
+    RemaplyConfig.hasSecretKey -> "A secret Remaply API key (rmp_sk_) cannot be used in an app. Use a publishable rmp_pk_ key."
     !RemaplyConfig.isRemaplyConfigured -> "The Remaply API key is missing. Set REMAPLY_API_KEY (see docs/api-key.md)."
     error is MapStyleException -> "Could not load the map style: ${error.message}"
     error is RemaplyApiException -> when (error.code) {

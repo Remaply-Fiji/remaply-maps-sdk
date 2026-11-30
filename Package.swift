@@ -45,7 +45,9 @@ let package = Package(
                 "RemaplyCore",
                 .product(name: "MapLibre", package: "maplibre-gl-native-distribution"),
             ],
-            path: "ios/Sources/RemaplyMaps"
+            path: "ios/Sources/RemaplyMaps",
+            // What the SDK collects, for the app's privacy report. See the file.
+            resources: [.copy("PrivacyInfo.xcprivacy")]
         ),
     ]
 )

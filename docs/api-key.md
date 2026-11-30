@@ -2,6 +2,12 @@
 
 Every request the SDK makes (map style, tiles, search, routes) carries your Remaply API key. Use a
 **publishable** key (`rmp_pk_...`), never a secret one (`rmp_sk_...`): it ships inside your app.
+The SDK refuses to send a secret key: requests fail with `secret_api_key`, and
+`Remaply.isConfigured` is false. If that happens, rotate the secret key in Remaply Console, because
+it may already be in a build you shipped.
+
+The key goes in the `X-Api-Key` header, only to the Remaply API's exact origin (scheme, host and
+port) over HTTPS. Font servers, third-party style hosts and anything else never get it.
 
 The key needs these scopes, set in Remaply Console:
 
@@ -87,7 +93,9 @@ RemaplySDK.configure(apiKey: key)                                 // iOS
 ```
 
 `configure(apiKey, apiBaseUrl)` points the SDK at another Remaply API, such as a staging
-environment.
+environment. The URL must be `https://`. `http://` is accepted only for an API on your own
+machine (`localhost`, `127.0.0.1`, or `10.0.2.2` from the Android emulator). Any other URL is a
+programming error: Android throws `IllegalArgumentException`, and iOS stops at a precondition.
 
 ## Restricting the key to your app
 
@@ -101,6 +109,10 @@ SDK identifies your app on every request, including the map's own tile requests:
 
 The SHA-1 of a keystore: `keytool -list -v -keystore my.keystore -alias my-alias`. For Play App
 Signing, use the app signing key's SHA-1 from Play Console.
+
+Restrictions stop casual reuse of your key, not a determined attacker: the app identity headers can be
+copied from your app. Also give every key **only the scopes it needs** and a **quota** in Remaply
+Console, and rotate it if you see traffic you do not expect.
 
 ## Checking
 
