@@ -10,6 +10,8 @@ import UIKit
 /// `RemaplyMapView`, which loads the style.
 struct MapRepresentable: UIViewRepresentable {
     var styleJSON: String?
+    /// Where the map opens; nil: `MapSettings.initialCamera`. Only read when the map is created.
+    var initialCamera: MapCamera?
     var markers: [MapMarker] = []
     var routes: [MapRoute] = []
     var puck: MapPuck?
@@ -36,7 +38,7 @@ struct MapRepresentable: UIViewRepresentable {
         MapLibreSetup.ensure()
         // An empty style until the Remaply style has loaded, instead of MapLibre's demo style.
         let view = MLNMapView(frame: .zero, styleJSON: Coordinator.placeholderStyle)
-        let initial = MapSettings.shared.initialCamera
+        let initial = initialCamera ?? MapSettings.shared.initialCamera
         view.setCenter(
             CLLocationCoordinate2D(latitude: initial.center.lat, longitude: initial.center.lon),
             zoomLevel: initial.zoom,

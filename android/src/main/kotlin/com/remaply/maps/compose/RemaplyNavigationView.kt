@@ -85,6 +85,8 @@ import kotlinx.coroutines.CancellationException
  * @param simulate drive the route by itself instead of following GPS: for demos and testing.
  * @param onExit the user closed navigation (the X button, Back, or Done after arriving).
  * @param onArrive the user reached [destination].
+ * @param onStateChange each change of the navigation session: progress along the route, rerouting,
+ *   arrival. For apps that show or record progress outside the screen.
  */
 @Composable
 fun RemaplyNavigationView(
@@ -95,6 +97,7 @@ fun RemaplyNavigationView(
     profile: TravelProfile = TravelProfile.CAR,
     simulate: Boolean = false,
     onArrive: () -> Unit = {},
+    onStateChange: ((NavigationState) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val needsLocation = !(simulate && origin != null)
@@ -112,6 +115,7 @@ fun RemaplyNavigationView(
 
     val navigator = rememberNavigator()
     val state by navigator.state.collectAsState()
+    ReportState(state, onStateChange)
     var setup by remember { mutableStateOf<Setup>(Setup.Locating) }
     var attempt by remember { mutableIntStateOf(0) }
     val fix = if (granted && !state.isSimulating) rememberDeviceLocation(granted) else null
@@ -142,7 +146,7 @@ fun RemaplyNavigationView(
 /**
  * A full-screen turn-by-turn navigation screen along [route], for example one picked from
  * [Remaply.directions] alternatives. [waypoints] are the start, then the stops and destination of
- * the route, in order.
+ * the route, in order. [onStateChange] reports each change of the session, as in the other overload.
  */
 @Composable
 fun RemaplyNavigationView(
@@ -153,6 +157,7 @@ fun RemaplyNavigationView(
     profile: TravelProfile = TravelProfile.CAR,
     simulate: Boolean = false,
     onArrive: () -> Unit = {},
+    onStateChange: ((NavigationState) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(hasLocationPermission(context)) }
@@ -161,6 +166,7 @@ fun RemaplyNavigationView(
     }
     val navigator = rememberNavigator()
     val state by navigator.state.collectAsState()
+    ReportState(state, onStateChange)
     LaunchedEffect(route) {
         navigator.start(route, waypoints, profile, simulate)
         if (!simulate && !granted) {
@@ -170,6 +176,13 @@ fun RemaplyNavigationView(
     val fix = if (granted && !simulate) rememberDeviceLocation(granted) else null
     LaunchedEffect(fix) { fix?.let(navigator::onLocation) }
     NavigationScreen(navigator, state, Setup.Ready, modifier, onExit, onArrive, onRetry = {})
+}
+
+/** Calls [onStateChange] with each new state, from the composition. */
+@Composable
+private fun ReportState(state: NavigationState, onStateChange: ((NavigationState) -> Unit)?) {
+    val latest = rememberUpdatedState(onStateChange)
+    LaunchedEffect(state) { latest.value?.invoke(state) }
 }
 
 private sealed interface Setup {

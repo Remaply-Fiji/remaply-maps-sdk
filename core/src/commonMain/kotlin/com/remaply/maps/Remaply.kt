@@ -181,7 +181,7 @@ internal object RemaplyConfig {
  */
 @RequiresOptIn(level = RequiresOptIn.Level.ERROR, message = "Internal to the Remaply Maps SDK. It may change in any release.")
 @Retention(AnnotationRetention.BINARY)
-@Target(AnnotationTarget.PROPERTY, AnnotationTarget.FUNCTION)
+@Target(AnnotationTarget.CLASS, AnnotationTarget.PROPERTY, AnnotationTarget.FUNCTION)
 annotation class InternalRemaplyApi
 
 /** What only the platform knows: where the app keeps its API key, and who the app is. */

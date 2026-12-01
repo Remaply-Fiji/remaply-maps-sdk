@@ -30,39 +30,46 @@ public struct RemaplyNavigationView: View {
     ///   - simulate: drive the route by itself instead of following GPS: for demos and testing.
     ///   - onExit: the user closed navigation (the X button, or Done after arriving).
     ///   - onArrive: the user reached `destination`.
+    ///   - onStateChange: each change of the navigation session: progress along the route,
+    ///     rerouting, arrival. For apps that show or record progress outside the screen.
     public init(
         destination: Waypoint,
         origin: CLLocationCoordinate2D? = nil,
         profile: TravelProfile = .car,
         simulate: Bool = false,
         onExit: @escaping () -> Void,
-        onArrive: (() -> Void)? = nil
+        onArrive: (() -> Void)? = nil,
+        onStateChange: ((NavigationState) -> Void)? = nil
     ) {
         _model = StateObject(wrappedValue: NavigationModel(
             plan: .destination(destination, origin: origin.map(LatLon.init)),
             profile: profile,
             simulate: simulate,
             onExit: onExit,
-            onArrive: onArrive
+            onArrive: onArrive,
+            onStateChange: onStateChange
         ))
     }
 
     /// Navigate along `route`, for example one picked from ``RemaplySDK/routes(from:to:via:profile:alternatives:)``.
     /// `waypoints` are the start, then the stops and destination of the route, in order.
+    /// `onStateChange` reports each change of the session, as in the other initializer.
     public init(
         route: Route,
         waypoints: [Waypoint],
         profile: TravelProfile = .car,
         simulate: Bool = false,
         onExit: @escaping () -> Void,
-        onArrive: (() -> Void)? = nil
+        onArrive: (() -> Void)? = nil,
+        onStateChange: ((NavigationState) -> Void)? = nil
     ) {
         _model = StateObject(wrappedValue: NavigationModel(
             plan: .route(route, waypoints: waypoints),
             profile: profile,
             simulate: simulate,
             onExit: onExit,
-            onArrive: onArrive
+            onArrive: onArrive,
+            onStateChange: onStateChange
         ))
     }
 
@@ -197,6 +204,7 @@ final class NavigationModel: ObservableObject {
     private let simulate: Bool
     private let onExit: () -> Void
     private let onArrive: (() -> Void)?
+    private let onStateChange: ((NavigationState) -> Void)?
     private let navigator = Remaply.shared.createNavigator()
     private let location = DeviceLocation()
     private let speech = Speech()
@@ -205,12 +213,20 @@ final class NavigationModel: ObservableObject {
     private var started = false
     private var arrived = false
 
-    init(plan: Plan, profile: TravelProfile, simulate: Bool, onExit: @escaping () -> Void, onArrive: (() -> Void)?) {
+    init(
+        plan: Plan,
+        profile: TravelProfile,
+        simulate: Bool,
+        onExit: @escaping () -> Void,
+        onArrive: (() -> Void)?,
+        onStateChange: ((NavigationState) -> Void)? = nil
+    ) {
         self.plan = plan
         self.profile = profile
         self.simulate = simulate
         self.onExit = onExit
         self.onArrive = onArrive
+        self.onStateChange = onStateChange
         state = navigator.state.value as! NavigationState
         watcher = navigator.watch { [weak self] state in self?.update(state) }
         navigator.speechListener = { [weak self] text in self?.speech.say(text) }
@@ -268,6 +284,7 @@ final class NavigationModel: ObservableObject {
 
     private func update(_ state: NavigationState) {
         self.state = state
+        onStateChange?(state)
         if state.status == .arrived && !arrived {
             arrived = true
             following = true

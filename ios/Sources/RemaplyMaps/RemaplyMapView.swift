@@ -18,6 +18,7 @@ import SwiftUI
 /// .ignoresSafeArea()
 /// ```
 public struct RemaplyMapView: View {
+    private let initialCamera: MapCamera?
     private let markers: [MapMarker]
     private let routes: [MapRoute]
     private let puck: MapPuck?
@@ -37,6 +38,8 @@ public struct RemaplyMapView: View {
     @StateObject private var location = UserLocationModel()
 
     /// - Parameters:
+    ///   - initialCamera: where the map opens; nil: Suva, Fiji (`MapSettings.initialCamera`). Only
+    ///     read once.
     ///   - markers: pins (and start/stop rings) to draw. The `active` one is drawn red, on top.
     ///   - routes: lines to draw, such as routes from ``RemaplySDK/routes(from:to:via:profile:alternatives:)``.
     ///   - puck: the user's position to draw. Nil: none, unless `showsUserLocation`.
@@ -50,6 +53,7 @@ public struct RemaplyMapView: View {
     ///   - onCameraIdle: called when the camera stops moving, also once after the map has loaded.
     ///   - onUserGesture: the user moved the map by hand, e.g. to leave a follow camera.
     public init(
+        initialCamera: MapCamera? = nil,
         markers: [MapMarker] = [],
         routes: [MapRoute] = [],
         puck: MapPuck? = nil,
@@ -65,6 +69,7 @@ public struct RemaplyMapView: View {
         onCameraIdle: ((MapCamera) -> Void)? = nil,
         onUserGesture: (() -> Void)? = nil
     ) {
+        self.initialCamera = initialCamera
         self.markers = markers
         self.routes = routes
         self.puck = puck
@@ -85,6 +90,7 @@ public struct RemaplyMapView: View {
         ZStack {
             MapRepresentable(
                 styleJSON: style.state.styleJson,
+                initialCamera: initialCamera,
                 markers: markers,
                 routes: routes,
                 puck: puck ?? (showsUserLocation ? location.puck : nil),
