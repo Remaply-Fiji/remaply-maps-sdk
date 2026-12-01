@@ -23,7 +23,7 @@ and the library:
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.Remaply-Fiji.remaply-maps-sdk:remaply-maps-android:0.3.0")
+    implementation("com.github.Remaply-Fiji.remaply-maps-sdk:remaply-maps-android:0.4.0")
 }
 ```
 

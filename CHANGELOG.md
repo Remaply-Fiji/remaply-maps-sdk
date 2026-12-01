@@ -14,6 +14,11 @@ All notable changes to the Remaply Maps SDK. The format follows
   and steps; `configure()` for the API key. Same API, style preparation and security rules as the
   Android and iOS SDKs: the key goes only to the API's exact origin over HTTPS, secret keys are never
   sent, responses over 8 MB are refused. Sample in `samples/web`.
+
+## [0.4.0] - 2026-12-01
+
+### Added
+
 - **React Native package `@remaply/maps-react-native` 0.4.0** (in `react-native/`), for React Native
   0.76 and later on the New Architecture (Fabric, TurboModules) and the old one, and Expo through a
   config plugin: `RemaplyMapView` (the native map, with markers, routes, the user's position, camera
