@@ -67,3 +67,76 @@ jobs:
       - name: Build the sample against the package
         working-directory: samples/web
         run: npm install --ignore-scripts --no-audit --no-fund && npm run build
+
+  react-native:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: react-native
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      # No install scripts: none of the dependencies need one.
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # The sample app against the SDK built from this commit (published to Maven local), on the New
+  # Architecture.
+  react-native-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Publish the SDK to Maven local
+        env:
+          JITPACK: "true"
+        run: VERSION="$(node -p "require('./react-native/package.json').version")" ./gradlew :remaply-maps-core:publishToMavenLocal :remaply-maps-android:publishToMavenLocal
+      - name: Build the sample
+        working-directory: samples/react-native
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures=x86_64
+
+  react-native-ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      # The pod then uses this core instead of downloading the released one.
+      - name: Build the XCFramework
+        run: scripts/build-xcframework.sh
+      - name: Copy the iOS sources into the package
+        working-directory: react-native
+        run: node scripts/sync-native.js
+      - name: Build the sample
+        working-directory: samples/react-native
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          cd ios && pod install
+          xcodebuild -workspace RemaplyMapsSample.xcworkspace -scheme RemaplyMapsSample -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' build
