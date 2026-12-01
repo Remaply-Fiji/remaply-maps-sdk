@@ -18,6 +18,7 @@ ios/Frameworks/
 # Secrets: never commit API keys, signing keys or service credentials.
 .env
 .env.*
+!.env.example
 samples/ios/Configuration/Secrets.xcconfig
 Secrets.xcconfig
 *.jks

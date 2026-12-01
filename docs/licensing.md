@@ -18,6 +18,7 @@ The licence covers the code only. It does not cover:
 Your app's licences or acknowledgements screen (or its documentation) should list:
 
 - **Remaply Maps SDK:** Apache 2.0, with the text of [NOTICE](../NOTICE).
+- **MapLibre GL JS** (websites using `@remaply/maps`): BSD 3-Clause.
 - **MapLibre Native:** BSD 2-Clause. Its licence asks you to reproduce its copyright notice in the
   documentation or other materials shipped with your app.
 - **The Apache 2.0 libraries** the SDK brings in: Kotlin, kotlinx.coroutines, kotlinx.serialization,

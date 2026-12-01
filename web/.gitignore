@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# Copied from the repository root by `npm pack` / `npm publish` (prepack).
+/LICENSE
+/NOTICE
+*.tgz

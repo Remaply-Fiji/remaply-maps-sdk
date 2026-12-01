@@ -1,0 +1,58 @@
+{
+  "name": "@remaply/maps",
+  "version": "0.1.0",
+  "description": "Remaply Maps for the web: the Remaply map on MapLibre GL JS, markers, routes, place search and directions.",
+  "license": "Apache-2.0",
+  "author": "Remaply",
+  "homepage": "https://github.com/Remaply-Fiji/remaply-maps-sdk/tree/main/web#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Remaply-Fiji/remaply-maps-sdk.git",
+    "directory": "web"
+  },
+  "bugs": "https://github.com/Remaply-Fiji/remaply-maps-sdk/issues",
+  "keywords": [
+    "remaply",
+    "maps",
+    "maplibre",
+    "fiji",
+    "search",
+    "directions",
+    "geocoding"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepack": "cp ../LICENSE ../NOTICE . && npm run build"
+  },
+  "peerDependencies": {
+    "maplibre-gl": "^5.0.0 || ^6.0.0"
+  },
+  "devDependencies": {
+    "maplibre-gl": "6.18.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8",
+    "vitest": "5.1.0"
+  }
+}

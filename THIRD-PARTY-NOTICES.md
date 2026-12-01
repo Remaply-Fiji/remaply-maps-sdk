@@ -28,6 +28,14 @@ These are not bundled in the SDK's own artifacts; Gradle or SwiftPM downloads th
 | OkHttp | Apache 2.0 |
 | AndroidX and Jetpack Compose (including Material icons) | Apache 2.0 |
 
+## Web package (`@remaply/maps`)
+
+The npm package bundles no third-party code. Your app installs its one peer dependency:
+
+| Library | Licence |
+|---|---|
+| MapLibre GL JS (`maplibre-gl`) | [BSD 3-Clause](https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt), plus the third-party licences listed there |
+
 ## Map data
 
 The map, search and directions use data served by the Remaply API. The data is not covered by the

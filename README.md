@@ -2,7 +2,8 @@
 
 Maps, place search, directions and turn-by-turn navigation for **Android** and **iOS**, on the
 [Remaply](https://remaply.com) map. Add the SDK, set `REMAPLY_API_KEY`, and show a map or start
-navigation in a few lines.
+navigation in a few lines. For websites, the [web package](#web) `@remaply/maps` gives the map,
+search and directions on MapLibre GL JS.
 
 ```kotlin
 // Android (Jetpack Compose)
@@ -74,6 +75,23 @@ dependencies {
 That is all the setup: the SDK starts with your app. See
 [Getting started on Android](docs/getting-started-android.md).
 
+### Web
+
+```sh
+npm install @remaply/maps maplibre-gl
+```
+
+```ts
+import "maplibre-gl/dist/maplibre-gl.css";
+import { configure, RemaplyMap } from "@remaply/maps";
+
+configure({ apiKey: "rmp_pk_..." }); // restrict the key to your site's origins in Remaply Console
+const map = new RemaplyMap({ container: "map", showUserLocation: true });
+```
+
+Map, search and directions (no navigation screen). See the [web package README](web/README.md),
+including the one line MapLibre 6 needs with bundlers.
+
 ### iOS
 
 iOS 16 or later, SwiftUI. In Xcode: *File › Add Package Dependencies…*, enter
@@ -99,6 +117,7 @@ and set `REMAPLY_API_KEY` as a build setting (or in an `.xcconfig`). See
 - [Map](docs/map.md): markers, routes, the user's position, the camera, your own style
 - [Search and directions](docs/search-and-directions.md)
 - [Navigation](docs/navigation.md): the navigation screen, simulation, building your own UI
+- [Web package](web/README.md): `@remaply/maps` for websites
 - [Troubleshooting](docs/troubleshooting.md)
 - [Architecture](docs/architecture.md): how the SDK is built
 - [Licensing and attribution](docs/licensing.md): what your app must include
@@ -112,7 +131,12 @@ and set `REMAPLY_API_KEY` as a build setting (or in an `.xcconfig`). See
   `Configuration/Secrets.xcconfig` and set your key, run `scripts/build-xcframework.sh` once, then
   open `RemaplyMapsSample.xcodeproj` and run.
 
-Both show a map with place search, and navigation (real or simulated) to the place you pick.
+- **Web:** [`samples/web`](samples/web). Build the package (`cd web && npm ci && npm run build`),
+  then in `samples/web` copy `.env.example` to `.env.local`, set your key, `npm install` and
+  `npm run dev`.
+
+The mobile samples show a map with place search, and navigation (real or simulated) to the place you
+pick; the web sample shows directions to it.
 
 ## License
 
