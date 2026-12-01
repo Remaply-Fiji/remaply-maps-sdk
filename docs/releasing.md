@@ -56,6 +56,29 @@ Before 1.0.0, a minor version (0.x.0) may change the API.
 - **Wrong checksum in Package.swift:** never replace the zip of a published release (SwiftPM caches
   checksums). Release a new patch version.
 
+## Releasing the web package
+
+`@remaply/maps` (in `web/`) is versioned on its own, because it has its own API and release
+cadence. Its tags are `web-0.1.0`, so they never clash with the Android and iOS tags.
+
+1. Make sure CI is green on `main`.
+2. In `CHANGELOG.md`, move the web entries under `## [web-0.1.0] - YYYY-MM-DD`.
+3. Set the version in `web/package.json` and `web/src/version.ts` (a test checks they match).
+4. Publish from `web/` with an npm account that can publish to the `@remaply` scope:
+
+   ```bash
+   cd web
+   npm ci && npm test
+   npm publish --access public --provenance   # prepack copies LICENSE and NOTICE and builds dist/
+   git tag web-0.1.0 && git push origin web-0.1.0
+   ```
+
+   `--provenance` needs to run from GitHub Actions; from a laptop, leave it out.
+
+5. Check: `npm view @remaply/maps version`, and a new Vite app can install and show the map.
+
+A published npm version can never be republished: fix forward with a patch version.
+
 ## Local development
 
 - Android: open the repository in Android Studio; `sample` uses the libraries from source.
@@ -64,3 +87,5 @@ Before 1.0.0, a minor version (0.x.0) may change the API.
   changing Kotlin code. Delete `ios/Frameworks/` to test against the released binary.
 - Tests: `./gradlew :remaply-maps-core:testDebugUnitTest` (and `iosSimulatorArm64Test` for the iOS
   side of the core).
+- Web: in `web/`, `npm ci`, then `npm test`, `npm run typecheck` and `npm run build`.
+  `samples/web` uses the package from `web/` (`file:../../web`): run `npm run build` in `web/` first.

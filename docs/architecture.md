@@ -47,6 +47,28 @@ simulation, and exposes one `NavigationState`. Routes come from `GET /v1/route` 
 **Threads.** The controllers run on the main thread (`Dispatchers.Main`) and publish their state as
 `StateFlow` (Kotlin) or through `watch {}` callbacks (Swift).
 
+## Web
+
+`web/` is the npm package `@remaply/maps`, in TypeScript. It does not use the Kotlin core: a
+Kotlin/JS build would add a large runtime to every page, and the web needs no navigation engine. It
+ports the parts the web needs and keeps them in step with the core:
+
+| Web (`web/src`) | Core (`core/src/commonMain`) |
+|---|---|
+| `client.ts`, `security.ts` | `api/RemaplyClient.kt`, `api/ApiSecurity.kt` |
+| `style.ts` | `map/MapStyle.kt` (without the navigation layers) |
+| `search.ts`, `directions.ts` | `search/Search.kt`, `directions/Route.kt` |
+| `map.ts` (`RemaplyMap`) | the Compose and SwiftUI map views, on MapLibre GL JS |
+
+When an API contract or a style rule changes, change both; the web tests use the same fixtures as
+`commonTest`.
+
+Two things differ in the browser. The map's tile, sprite and font requests carry the key as
+`?key=` instead of `X-Api-Key`: a custom header would make the browser send a CORS preflight for
+every tile. And there are no app identity headers: browsers send the page's `Origin`, which the API
+checks against the key's allowed origins (the API's CORS rules allow only `X-Api-Key` and
+`Content-Type`, so the SDK sends no other headers).
+
 ## Repository
 
 ```
@@ -54,7 +76,8 @@ core/                      remaply-maps-core (KMP): commonMain, androidMain, ios
 android/                   remaply-maps-android: Compose views
 ios/Sources/RemaplyMaps/   Swift package sources
 Package.swift              Swift package (at the root, for SwiftPM)
-samples/android, samples/ios
+web/                       @remaply/maps: the web package (TypeScript, npm)
+samples/android, samples/ios, samples/web
 scripts/                   build-xcframework.sh, release.sh
 jitpack.yml                Android publishing
 docs/

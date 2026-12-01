@@ -6,6 +6,15 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Web package `@remaply/maps` 0.1.0** (in `web/`), for websites, on MapLibre GL JS 5 or 6: the
+  Remaply map (`RemaplyMap`, or `loadStyle()` + `transformRequest` for your own MapLibre map) with
+  markers, routes and camera control; `search()` and `nearby()`; `route()` with alternatives, stops
+  and steps; `configure()` for the API key. Same API, style preparation and security rules as the
+  Android and iOS SDKs: the key goes only to the API's exact origin over HTTPS, secret keys are never
+  sent, responses over 8 MB are refused. Sample in `samples/web`.
+
 ## [0.3.0] - 2026-11-30
 
 ### Security
