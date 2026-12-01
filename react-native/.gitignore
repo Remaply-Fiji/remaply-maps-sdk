@@ -1,0 +1,15 @@
+node_modules/
+lib/
+plugin/build/
+*.tgz
+# Copied from the repository root by scripts/sync-native.js and prepack.
+/LICENSE
+/NOTICE
+/THIRD-PARTY-NOTICES.md
+/ios/RemaplyMaps/
+/ios/remaply-core.json
+# RemaplyCore.xcframework, downloaded (or copied from ../ios/Frameworks) by the podspec.
+/vendor/
+android/build/
+android/.gradle/
+android/.cxx/

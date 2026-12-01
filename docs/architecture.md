@@ -47,6 +47,40 @@ simulation, and exposes one `NavigationState`. Routes come from `GET /v1/route` 
 **Threads.** The controllers run on the main thread (`Dispatchers.Main`) and publish their state as
 `StateFlow` (Kotlin) or through `watch {}` callbacks (Swift).
 
+## React Native
+
+`react-native/` is the npm package `@remaply/maps-react-native`. Unlike the web package it ports
+nothing: it puts the native SDK behind a TypeScript API, so React Native apps get the same map,
+navigation screen and core as native apps.
+
+```
+ TypeScript (src/)            RemaplyMapView, RemaplyNavigationView, search(), route(), hooks
+   │ codegen specs (src/specs): one TurboModule, two native components; JSON strings across
+   ▼
+ Android (android/, Java)     view managers → RemaplyMapAndroidView / RemaplyNavigationAndroidView
+ iOS (ios/, Obj-C++ + Swift)  Fabric components and old-architecture managers → RemaplyMapView /
+                              RemaplyNavigationView (SwiftUI) in a UIHostingController
+   │ both: RemaplyBridge (core, bridge/) decodes the JSON in, encodes results and progress out
+   ▼
+ the native SDK, as above
+```
+
+- **JSON across the bridge.** Markers, routes, requests, results and navigation progress cross as
+  JSON strings in the API's own shape. The core's `RemaplyBridge` does every conversion for both
+  platforms (tested in `commonTest`), so the old and New Architecture behave the same and the native
+  sides stay thin.
+- **Java on Android.** React Native 0.76–0.81 apps compile with Kotlin 1.9–2.1, which cannot read
+  the SDK's Kotlin 2.3 metadata, so the module is Java. The Compose views are wrapped as plain
+  Android views in the SDK (`RemaplyMapAndroidView`, `RemaplyNavigationAndroidView`), compiled with
+  the SDK. The module depends on `remaply-maps-android` from JitPack.
+- **The iOS pod builds the SDK.** React Native apps use CocoaPods and the SDK is a Swift package, so
+  the pod compiles the RemaplyMaps Swift sources (copied into the npm package by
+  `scripts/sync-native.js`) with `RemaplyCore.xcframework`, which the podspec downloads from the
+  GitHub release and checks against `Package.swift`'s SHA-256. MapLibre comes from its pod. Nothing
+  is published to CocoaPods trunk.
+- **Expo.** `app.plugin.js` (`plugin/src`) sets the API key, the location text and the minimum
+  versions on `expo prebuild`.
+
 ## Web
 
 `web/` is the npm package `@remaply/maps`, in TypeScript. It does not use the Kotlin core: a
@@ -77,7 +111,8 @@ android/                   remaply-maps-android: Compose views
 ios/Sources/RemaplyMaps/   Swift package sources
 Package.swift              Swift package (at the root, for SwiftPM)
 web/                       @remaply/maps: the web package (TypeScript, npm)
-samples/android, samples/ios, samples/web
+react-native/              @remaply/maps-react-native: the React Native package (npm)
+samples/android, samples/ios, samples/react-native, samples/web
 scripts/                   build-xcframework.sh, release.sh
 jitpack.yml                Android publishing
 docs/

@@ -14,6 +14,22 @@ All notable changes to the Remaply Maps SDK. The format follows
   and steps; `configure()` for the API key. Same API, style preparation and security rules as the
   Android and iOS SDKs: the key goes only to the API's exact origin over HTTPS, secret keys are never
   sent, responses over 8 MB are refused. Sample in `samples/web`.
+- **React Native package `@remaply/maps-react-native` 0.4.0** (in `react-native/`), for React Native
+  0.76 and later on the New Architecture (Fabric, TurboModules) and the old one, and Expo through a
+  config plugin: `RemaplyMapView` (the native map, with markers, routes, the user's position, camera
+  commands and events), `search()`, `nearby()`, `reverseGeocode()`, `route()`, the hooks
+  `useSearch()` and `useDirections()`, and `RemaplyNavigationView` (the native navigation screen) with
+  progress, rerouting and arrival events. The iOS pod builds the SDK from source with the released
+  `RemaplyCore.xcframework` (downloaded and checked against its SHA-256), so nothing is published to
+  CocoaPods trunk. Sample in `samples/react-native`; guides in
+  `docs/getting-started-react-native.md` and `docs/react-native.md`.
+- `RemaplyNavigationView` (Android and iOS) takes `onStateChange`, called with each change of the
+  navigation session (progress, rerouting, arrival), for apps that show or record it outside the
+  screen.
+- iOS: `RemaplyMapView(initialCamera:)`, where the map opens, as on Android.
+- Android: `RemaplyMapAndroidView` and `RemaplyNavigationAndroidView`, the map and the navigation
+  screen as classic Android views, for apps and frameworks that do not use Compose (XML layouts,
+  Java, React Native).
 
 ## [0.3.0] - 2026-11-30
 

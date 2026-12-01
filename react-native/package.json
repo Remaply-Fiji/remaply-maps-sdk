@@ -1,0 +1,147 @@
+{
+  "name": "@remaply/maps-react-native",
+  "version": "0.4.0",
+  "description": "Remaply Maps for React Native: the Remaply map, place search, directions and turn-by-turn navigation, on the native Android and iOS SDKs.",
+  "license": "Apache-2.0",
+  "author": "Remaply",
+  "homepage": "https://github.com/Remaply-Fiji/remaply-maps-sdk/tree/main/react-native#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Remaply-Fiji/remaply-maps-sdk.git",
+    "directory": "react-native"
+  },
+  "bugs": "https://github.com/Remaply-Fiji/remaply-maps-sdk/issues",
+  "keywords": [
+    "react-native",
+    "expo",
+    "remaply",
+    "maps",
+    "navigation",
+    "directions",
+    "search",
+    "fiji"
+  ],
+  "main": "./lib/module/index.js",
+  "types": "./lib/typescript/src/index.d.ts",
+  "exports": {
+    ".": {
+      "remaply-maps-react-native-source": "./src/index.ts",
+      "types": "./lib/typescript/src/index.d.ts",
+      "default": "./lib/module/index.js"
+    },
+    "./app.plugin.js": "./app.plugin.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib",
+    "android",
+    "ios",
+    "plugin/build",
+    "app.plugin.js",
+    "RemaplyMapsReactNative.podspec",
+    "README.md",
+    "LICENSE",
+    "NOTICE",
+    "THIRD-PARTY-NOTICES.md",
+    "!vendor",
+    "!ios/build",
+    "!android/build",
+    "!android/.gradle",
+    "!android/local.properties",
+    "!**/__tests__",
+    "!**/.*"
+  ],
+  "scripts": {
+    "build": "bob build && npm run build:plugin",
+    "build:plugin": "rm -rf plugin/build && tsc -p plugin/tsconfig.json",
+    "sync-native": "node scripts/sync-native.js",
+    "typecheck": "tsc --noEmit && tsc -p plugin/tsconfig.json --noEmit",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" \"plugin/src/**/*.ts\" \"test/**/*.ts\" \"scripts/**/*.js\"",
+    "test": "vitest run",
+    "prepack": "node scripts/sync-native.js && cp ../LICENSE ../NOTICE ../THIRD-PARTY-NOTICES.md . && npm run build"
+  },
+  "peerDependencies": {
+    "expo": "*",
+    "react": "*",
+    "react-native": ">=0.76.0"
+  },
+  "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/compat": "2.1.1",
+    "@eslint/eslintrc": "3.3.7",
+    "@eslint/js": "9.39.5",
+    "@expo/config-plugins": "58.0.14",
+    "@react-native/babel-preset": "0.88.1",
+    "@react-native/eslint-config": "0.88.1",
+    "@types/react": "19.3.3",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-ft-flow": "3.0.11",
+    "eslint-plugin-prettier": "5.5.7",
+    "prettier": "3.10.1",
+    "react": "19.3.1",
+    "react-native": "0.88.1",
+    "react-native-builder-bob": "0.44.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "react-native-builder-bob": {
+    "source": "src",
+    "output": "lib",
+    "targets": [
+      [
+        "module",
+        {
+          "esm": true
+        }
+      ],
+      [
+        "typescript",
+        {
+          "project": "tsconfig.build.json"
+        }
+      ]
+    ]
+  },
+  "codegenConfig": {
+    "name": "RemaplyMapsSpec",
+    "type": "all",
+    "jsSrcsDir": "src/specs",
+    "android": {
+      "javaPackageName": "com.remaply.maps.reactnative"
+    },
+    "ios": {
+      "componentProvider": {
+        "RNRemaplyMapView": "RNRemaplyMapViewComponentView",
+        "RNRemaplyNavigationView": "RNRemaplyNavigationViewComponentView"
+      },
+      "components": {
+        "RNRemaplyMapView": {
+          "className": "RNRemaplyMapViewComponentView"
+        },
+        "RNRemaplyNavigationView": {
+          "className": "RNRemaplyNavigationViewComponentView"
+        }
+      },
+      "modulesProvider": {
+        "RNRemaplyMaps": "RNRemaplyMaps"
+      }
+    }
+  },
+  "prettier": {
+    "quoteProps": "consistent",
+    "singleQuote": true,
+    "tabWidth": 2,
+    "trailingComma": "es5",
+    "useTabs": false,
+    "printWidth": 100
+  }
+}

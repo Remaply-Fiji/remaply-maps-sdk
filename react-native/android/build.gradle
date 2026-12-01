@@ -1,0 +1,79 @@
+// Copyright 2026 Remaply
+// SPDX-License-Identifier: Apache-2.0
+//
+// The React Native module for Android. Written in Java on purpose: React Native 0.76–0.81 apps
+// compile with Kotlin 1.9–2.1, which cannot read the Kotlin 2.3 SDK's metadata; Java has no such
+// limit. The SDK (remaply-maps-android, from JitPack) does the work, including the Compose UI.
+
+import groovy.json.JsonSlurper
+
+def packageJson = new JsonSlurper().parse(file("../package.json"))
+
+ext.RemaplyMapsReactNative = [
+  minSdkVersion    : 26,
+  compileSdkVersion: 36,
+  // The native SDK version this package was released with. Apps may override it with
+  // `remaplyMapsVersion` in their root project's ext.
+  remaplyMapsVersion: packageJson.version,
+]
+
+def getExtOrDefault(prop) {
+  return rootProject.ext.has(prop) ? rootProject.ext.get(prop) : RemaplyMapsReactNative[prop]
+}
+
+// React Native 0.82 and later only run the New Architecture and have no newArchEnabled property.
+def isNewArchitectureEnabled() {
+  return !rootProject.hasProperty("newArchEnabled") || rootProject.getProperty("newArchEnabled") == "true"
+}
+
+apply plugin: "com.android.library"
+if (isNewArchitectureEnabled()) {
+  apply plugin: "com.facebook.react"
+}
+
+android {
+  namespace "com.remaply.maps.reactnative"
+  compileSdkVersion getExtOrDefault("compileSdkVersion")
+
+  defaultConfig {
+    // The SDK needs Android 8.0 (API 26).
+    minSdkVersion Math.max(26, getExtOrDefault("minSdkVersion") as int)
+    buildConfigField "boolean", "IS_NEW_ARCHITECTURE_ENABLED", isNewArchitectureEnabled().toString()
+  }
+
+  buildFeatures {
+    buildConfig true
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_11
+    targetCompatibility JavaVersion.VERSION_11
+  }
+
+  sourceSets {
+    main {
+      if (!isNewArchitectureEnabled()) {
+        // A hand-written NativeRemaplyMapsSpec, as codegen does not run for the old architecture.
+        java.srcDirs += ["src/oldarch"]
+      }
+    }
+  }
+}
+
+repositories {
+  google()
+  mavenCentral()
+  // A copy published from this repository with `./gradlew publishToMavenLocal`, for SDK development.
+  mavenLocal {
+    content { includeGroup "com.github.Remaply-Fiji.remaply-maps-sdk" }
+  }
+  maven {
+    url "https://jitpack.io"
+    content { includeGroupByRegex "com\\.github\\.Remaply-Fiji.*" }
+  }
+}
+
+dependencies {
+  implementation "com.facebook.react:react-android"
+  implementation "com.github.Remaply-Fiji.remaply-maps-sdk:remaply-maps-android:${getExtOrDefault("remaplyMapsVersion")}"
+}
