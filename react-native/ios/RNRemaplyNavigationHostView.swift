@@ -38,10 +38,12 @@ public final class RNRemaplyNavigationHostView: UIView {
             return
         }
         let controller = UIHostingController(rootView: screen)
-        controller.view.frame = bounds
-        controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        addSubview(controller.view)
+        remaplyEmbed(controller)
         hosting = controller
+    }
+
+    deinit {
+        hosting?.remaplyUnembed()
     }
 
     private func makeScreen() -> AnyView? {

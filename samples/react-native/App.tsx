@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   FlatList,
+  Keyboard,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -65,6 +66,7 @@ function SampleScreen() {
   }, []);
 
   const select = (place: Place) => {
+    Keyboard.dismiss();
     setSelected(place);
     map.current?.flyTo(place.location, 16);
   };
@@ -225,7 +227,7 @@ const styles = StyleSheet.create({
   primaryText: { color: 'white', fontWeight: '600' },
   debug: {
     position: 'absolute',
-    top: 120,
+    top: 260,
     alignSelf: 'center',
     padding: 6,
     borderRadius: 8,

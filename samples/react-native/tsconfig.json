@@ -2,7 +2,9 @@
   "extends": "@react-native/typescript-config",
   "compilerOptions": {
     // The package's TypeScript source, as Metro uses (metro.config.js).
-    "customConditions": ["remaply-maps-react-native-source", "react-native-strict-api"]
+    "customConditions": ["remaply-maps-react-native-source", "react-native-strict-api"],
+    // No Jest in the sample.
+    "types": []
   },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["**/node_modules", "**/Pods"]

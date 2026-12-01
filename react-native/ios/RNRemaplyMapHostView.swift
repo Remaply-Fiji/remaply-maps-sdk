@@ -60,10 +60,12 @@ public final class RNRemaplyMapHostView: UIView {
         }
         let controller = UIHostingController(rootView: HostedMap(model: model, host: self))
         controller.view.backgroundColor = .clear
-        controller.view.frame = bounds
-        controller.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        addSubview(controller.view)
+        remaplyEmbed(controller)
         hosting = controller
+    }
+
+    deinit {
+        hosting?.remaplyUnembed()
     }
 
     public override func layoutSubviews() {
