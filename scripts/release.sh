@@ -26,6 +26,9 @@ fi
 
 echo "==> Version $version"
 sed -i '' -E "s/^sdkVersion=.*/sdkVersion=$version/" gradle.properties
+# The React Native package has the SDK's version: its Android module asks JitPack for this version
+# and its podspec downloads this release's RemaplyCore.xcframework. Published to npm separately.
+(cd react-native && npm version "$version" --no-git-tag-version --allow-same-version >/dev/null)
 
 echo "==> Tests and Android build"
 ./gradlew :remaply-maps-core:testDebugUnitTest :remaply-maps-android:assembleRelease --console=plain -q
@@ -37,7 +40,7 @@ sed -i '' -E "s/^let coreVersion = \".*\"/let coreVersion = \"$version\"/" Packa
 sed -i '' -E "s/^let coreChecksum = \".*\"/let coreChecksum = \"$checksum\"/" Package.swift
 
 echo "==> Commit, tag, push"
-git add gradle.properties Package.swift
+git add gradle.properties Package.swift react-native/package.json react-native/package-lock.json
 # RELEASE_COMMIT_TRAILER: optional extra paragraph for the commit message (e.g. a Co-Authored-By line).
 git commit -m "Release $version" ${RELEASE_COMMIT_TRAILER:+-m "$RELEASE_COMMIT_TRAILER"}
 git tag "$version"

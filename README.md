@@ -2,8 +2,9 @@
 
 Maps, place search, directions and turn-by-turn navigation for **Android** and **iOS**, on the
 [Remaply](https://remaply.com) map. Add the SDK, set `REMAPLY_API_KEY`, and show a map or start
-navigation in a few lines. For websites, the [web package](#web) `@remaply/maps` gives the map,
-search and directions on MapLibre GL JS.
+navigation in a few lines. For **React Native** and Expo apps, the [React Native package](#react-native)
+`@remaply/maps-react-native` wraps the same native SDK. For websites, the [web package](#web)
+`@remaply/maps` gives the map, search and directions on MapLibre GL JS.
 
 ```kotlin
 // Android (Jetpack Compose)
@@ -75,6 +76,24 @@ dependencies {
 That is all the setup: the SDK starts with your app. See
 [Getting started on Android](docs/getting-started-android.md).
 
+### React Native
+
+React Native 0.76 or later (New or old architecture), or Expo with a development build.
+
+```sh
+npm install @remaply/maps-react-native
+```
+
+```tsx
+import { RemaplyMapView, RemaplyNavigationView } from '@remaply/maps-react-native';
+
+<RemaplyMapView style={{ flex: 1 }} showsUserLocation />
+<RemaplyNavigationView destination={{ label: 'CWM Hospital', location: { lat: -18.1351, lon: 178.4351 } }} onExit={close} />
+```
+
+With Expo, add `["@remaply/maps-react-native", { "apiKey": "rmp_pk_..." }]` to the plugins in
+`app.json`. See [Getting started on React Native](docs/getting-started-react-native.md).
+
 ### Web
 
 ```sh
@@ -114,6 +133,8 @@ and set `REMAPLY_API_KEY` as a build setting (or in an `.xcconfig`). See
 - [API key](docs/api-key.md): where the SDK finds it, keeping it out of git, restricting it to your app
 - [Getting started on Android](docs/getting-started-android.md)
 - [Getting started on iOS](docs/getting-started-ios.md)
+- [Getting started on React Native](docs/getting-started-react-native.md), and
+  [React Native](docs/react-native.md): the map, search, directions and navigation from JavaScript
 - [Map](docs/map.md): markers, routes, the user's position, the camera, your own style
 - [Search and directions](docs/search-and-directions.md)
 - [Navigation](docs/navigation.md): the navigation screen, simulation, building your own UI
@@ -131,12 +152,14 @@ and set `REMAPLY_API_KEY` as a build setting (or in an `.xcconfig`). See
   `Configuration/Secrets.xcconfig` and set your key, run `scripts/build-xcframework.sh` once, then
   open `RemaplyMapsSample.xcodeproj` and run.
 
+- **React Native:** [`samples/react-native`](samples/react-native). See its README: the SDK built from
+  this repository, then `npm install` and `npm run android` / `npm run ios`.
 - **Web:** [`samples/web`](samples/web). Build the package (`cd web && npm ci && npm run build`),
   then in `samples/web` copy `.env.example` to `.env.local`, set your key, `npm install` and
   `npm run dev`.
 
-The mobile samples show a map with place search, and navigation (real or simulated) to the place you
-pick; the web sample shows directions to it.
+The mobile and React Native samples show a map with place search, and navigation (real or simulated)
+to the place you pick; the web sample shows directions to it.
 
 ## License
 

@@ -79,6 +79,30 @@ cadence. Its tags are `web-0.1.0`, so they never clash with the Android and iOS 
 
 A published npm version can never be republished: fix forward with a patch version.
 
+## Releasing the React Native package
+
+`@remaply/maps-react-native` (in `react-native/`) has the SDK's version, and `scripts/release.sh`
+sets it. Publish it **after** the SDK release: its Android module asks JitPack for that version, and
+its podspec downloads that release's `RemaplyCore.xcframework.zip` and checks it against the
+checksum in `Package.swift`.
+
+1. Release the SDK (above) and check that JitPack built the tag.
+2. Publish from `react-native/` with an npm account that can publish to the `@remaply` scope:
+
+   ```bash
+   cd react-native
+   npm ci && npm test && npm run typecheck && npm run lint
+   npm publish --access public --provenance   # prepack copies the iOS sources and the core's checksum, then builds
+   git tag react-native-0.4.0 && git push origin react-native-0.4.0
+   ```
+
+   `prepack` runs `scripts/sync-native.js`, which copies `ios/Sources/RemaplyMaps` into the package
+   and reads `coreVersion` and `coreChecksum` from `Package.swift`: publish from the release commit.
+   `--provenance` needs to run from GitHub Actions; from a laptop, leave it out.
+
+3. Check: `npm view @remaply/maps-react-native version`; a new React Native app (and an Expo app
+   with the plugin) installs it, builds for Android and iOS, and shows the map.
+
 ## Local development
 
 - Android: open the repository in Android Studio; `sample` uses the libraries from source.
@@ -88,4 +112,7 @@ A published npm version can never be republished: fix forward with a patch versi
 - Tests: `./gradlew :remaply-maps-core:testDebugUnitTest` (and `iosSimulatorArm64Test` for the iOS
   side of the core).
 - Web: in `web/`, `npm ci`, then `npm test`, `npm run typecheck` and `npm run build`.
+- React Native: in `react-native/`, `npm ci`, then `npm test`, `npm run typecheck` and `npm run lint`.
+  `samples/react-native` uses the package from `react-native/` and the SDK from this repository; its
+  README says how (Maven local for Android, `ios/Frameworks` and `npm run sync-native` for iOS).
   `samples/web` uses the package from `web/` (`file:../../web`): run `npm run build` in `web/` first.
