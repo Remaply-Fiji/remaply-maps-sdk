@@ -1,6 +1,6 @@
 [versions]
 # The SDK supports Android 8.0+ (API 26) and iOS 15+.
-agp = "8.11.2"
+agp = "9.5.3"
 android-compileSdk = "36"
 android-minSdk = "26"
 android-targetSdk = "36"
