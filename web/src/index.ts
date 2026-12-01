@@ -63,6 +63,7 @@ export {
   type Maneuver,
 } from "./directions.js";
 export { loadStyle, MapStyleError, REMAPLY_SOURCE } from "./style.js";
+export { RoutePreview, routePreviewGeoJson, ROUTE_COLORS, ROUTE_PREVIEW_LAYERS, type RoutePreviewData } from "./routePreview.js";
 export {
   RemaplyMap,
   transformRequest,
@@ -72,4 +73,5 @@ export {
   type RemaplyMapOptions,
   type MapMarker,
   type MapRoute,
+  type RouteEnd,
 } from "./map.js";

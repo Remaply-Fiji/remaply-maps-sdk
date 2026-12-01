@@ -20,6 +20,7 @@ import { RemaplyApiError, apiKeyErrorMessage, isCancelled } from "./errors.js";
 import { boundsOf, type Bounds, type LatLon, unwrapLongitudes } from "./geo.js";
 import { isSecretKey } from "./security.js";
 import { MapStyleError, firstFont, loadStyle } from "./style.js";
+import { RoutePreview, type MapRoute, type RouteEnd } from "./routePreview.js";
 
 /** Where the map opens before anything else is known: Suva, Fiji, at the zoom buildings show from. */
 export const DEFAULT_CENTER: LatLon = { lat: -18.1416, lon: 178.4419 };
@@ -37,13 +38,7 @@ export interface MapMarker {
   variant?: "pin" | "origin" | "stop";
 }
 
-/** A line on the map, such as a route. */
-export interface MapRoute {
-  id: string;
-  points: readonly LatLon[];
-  /** Drawn in front and in colour; the others are drawn grey behind it. */
-  active?: boolean;
-}
+export type { MapRoute, RouteEnd } from "./routePreview.js";
 
 export interface RemaplyMapOptions {
   /** The element (or its id) the map fills. Give it a size. */
@@ -76,10 +71,7 @@ export interface RemaplyMapOptions {
   mapOptions?: Omit<Partial<MapOptions>, "container" | "style" | "attributionControl" | "center" | "zoom">;
 }
 
-const ROUTE_SOURCE = "remaply-sdk-routes";
 const MARKER_SOURCE = "remaply-sdk-markers";
-const ROUTE_CASING = "remaply-sdk-route-casing";
-const ROUTE_LINE = "remaply-sdk-route-line";
 const MARKER_RINGS = "remaply-sdk-marker-rings";
 const MARKER_PINS = "remaply-sdk-marker-pins";
 const PIN_IMAGE = "remaply-sdk-pin";
@@ -89,10 +81,6 @@ const PIN_ACTIVE_IMAGE = "remaply-sdk-pin-active";
 const COLORS = {
   pin: "#1A73E8",
   pinActive: "#D93025",
-  routeCasing: "#0B57D0",
-  routeLine: "#1A73E8",
-  altCasing: "#8F9DB3",
-  altLine: "#C5D2E6",
   originRing: "#1F1F1F",
   stopRing: "#5F6670",
 };
@@ -169,6 +157,8 @@ export class RemaplyMap {
   private resolveReady!: () => void;
   private rejectReady!: (error: unknown) => void;
   private removed = false;
+  private readonly preview: RoutePreview;
+  private ends: { from: RouteEnd | null; to: RouteEnd | null } = { from: null, to: null };
 
   constructor(options: RemaplyMapOptions) {
     this.options = options;
@@ -212,7 +202,10 @@ export class RemaplyMap {
       this.options.onError?.(message, e.error);
     });
 
-    // Custom layers go with every style change: add them again each time a style loads.
+    // Custom layers go with every style change: add them again each time a style loads. The
+    // routes first (under the labels), then the markers, with the route's ends kept on top.
+    this.preview = new RoutePreview(this.maplibre);
+    this.preview.set({ routes: this.routes });
     this.maplibre.on("style.load", () => this.addOverlays());
     this.maplibre.on("click", (e) => this.handleClick(e));
     this.maplibre.on("mousemove", (e) => {
@@ -256,10 +249,19 @@ export class RemaplyMap {
     (this.maplibre.getSource(MARKER_SOURCE) as GeoJSONSource | undefined)?.setData(markersGeoJson(markers));
   }
 
-  /** Replace the routes. Draw a route from `route()` with `{ id, points: routePoints(r), active }`. */
+  /**
+   * Replace the routes: the active one blue, the others grey behind it. Draw a route from
+   * `route()` with `{ id, points: routePoints(r), active }`.
+   */
   setRoutes(routes: readonly MapRoute[]): void {
     this.routes = routes;
-    (this.maplibre.getSource(ROUTE_SOURCE) as GeoJSONSource | undefined)?.setData(routesGeoJson(routes));
+    this.preview.set({ routes, ...this.ends });
+  }
+
+  /** The route's start and destination, labelled "From: …" and "To: …" (null removes one). */
+  setRouteEnds(from: RouteEnd | null, to: RouteEnd | null): void {
+    this.ends = { from, to };
+    this.preview.set({ routes: this.routes, ...this.ends });
   }
 
   /** Fly to a point, at `zoom` or the current zoom. */
@@ -269,9 +271,10 @@ export class RemaplyMap {
 
   /** Fit a box, or every route and marker when none is given, on screen. */
   fitBounds(bounds?: Bounds, padding = 64): void {
+    const ends = [this.ends.from, this.ends.to].filter((e): e is RouteEnd => !!e).map((e) => e.location);
     const box =
       bounds ??
-      boundsOf([...this.routes.map((r) => r.points), this.markers.map((m) => m.location)].filter((l) => l.length > 0));
+      boundsOf([...this.routes.map((r) => r.points), this.markers.map((m) => m.location), ends].filter((l) => l.length > 0));
     if (!box) return;
     const [west, south, east, north] = box;
     // A single point has no area: fly there instead.
@@ -295,37 +298,8 @@ export class RemaplyMap {
 
   private addOverlays(): void {
     const map = this.maplibre;
-    if (map.getSource(ROUTE_SOURCE)) return;
+    if (map.getSource(MARKER_SOURCE)) return;
     ensurePinImages(map);
-    // Routes under the first label layer, so road names stay readable over them.
-    const firstSymbol = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
-    map.addSource(ROUTE_SOURCE, { type: "geojson", data: routesGeoJson(this.routes) });
-    map.addLayer(
-      {
-        id: ROUTE_CASING,
-        type: "line",
-        source: ROUTE_SOURCE,
-        layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", ["get", "active"], 1, 0] },
-        paint: {
-          "line-color": ["case", ["get", "active"], COLORS.routeCasing, COLORS.altCasing],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 8, 5, 12, 8, 16, 14],
-        },
-      },
-      firstSymbol,
-    );
-    map.addLayer(
-      {
-        id: ROUTE_LINE,
-        type: "line",
-        source: ROUTE_SOURCE,
-        layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", ["get", "active"], 1, 0] },
-        paint: {
-          "line-color": ["case", ["get", "active"], COLORS.routeLine, COLORS.altLine],
-          "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3, 12, 5.5, 16, 10],
-        },
-      },
-      firstSymbol,
-    );
     map.addSource(MARKER_SOURCE, { type: "geojson", data: markersGeoJson(this.markers) });
     const isRing: FilterSpecification = ["in", ["get", "variant"], ["literal", ["origin", "stop"]]];
     map.addLayer({
@@ -363,6 +337,7 @@ export class RemaplyMap {
       },
       paint: { "text-color": "#202124", "text-halo-color": "#FFFFFF", "text-halo-width": 1.5 },
     });
+    this.preview.bringEndsToFront();
   }
 
   private markerAt(point: { x: number; y: number }): MapMarker | null {
