@@ -129,6 +129,29 @@ the reason itself and `ready` rejects. `map.reloadStyle()` tries again.
 `mapOptions` passes more MapLibre options (`maxZoom`, `hash`, `cooperativeGestures`...). The
 attribution control is always on: the data licences require it.
 
+### Route preview
+
+Plan a route and show it before anyone sets off: the chosen route in blue, alternatives grey, the
+start and destination labelled.
+
+```ts
+const routes = await route([from, to], { alternatives: 2 });
+map.setRoutes(routes.map((r, i) => ({ id: `r${i}`, points: routePoints(r), active: i === 0 })));
+map.setRouteEnds({ location: from, label: "Your location" }, { location: to, label: "CWM Hospital" });
+map.fitBounds();
+```
+
+On your own MapLibre map, `RoutePreview` draws the same:
+
+```ts
+const preview = new RoutePreview(maplibreMap);
+preview.set({ routes: [...], from: { location: from, label: "Your location" }, to: { location: to, label: "CWM Hospital" } });
+preview.fit();
+```
+
+Show a route's turn-by-turn steps from `route()` (`legs[].steps[].instruction`, `maneuverOf(type)`)
+as a list. Live guidance while driving is in the Android and iOS SDKs.
+
 ### Your own MapLibre map
 
 ```ts
