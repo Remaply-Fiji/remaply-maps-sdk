@@ -62,7 +62,8 @@ export {
   type TravelProfile,
   type Maneuver,
 } from "./directions.js";
-export { loadStyle, MapStyleError, REMAPLY_SOURCE } from "./style.js";
+export { loadStyle, MapStyleError, REMAPLY_SOURCE, NAVIGATION_LAYER_SUFFIX } from "./style.js";
+export { NAVIGATION_CAMERA, navigationZoom, navigationVisibleLayers, setNavigationMode } from "./navigation.js";
 export {
   RemaplyMap,
   transformRequest,

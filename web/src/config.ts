@@ -37,6 +37,11 @@ export interface RemaplyOptions {
   buildingMinZoom?: number | null;
   /** Zoom from which the map shows building numbers. Default 15. Null: the tiles' own zooms (18 for most). */
   addressNumberMinZoom?: number | null;
+  /**
+   * Whether navigation mode (`setNavigationMode`, `RemaplyMap.setNavigating`) shows buildings in 3D,
+   * raised to their height. Default true. False: flat buildings while navigating, as on the map.
+   */
+  navigationBuildings3D?: boolean;
 }
 
 interface Settings {
@@ -46,6 +51,7 @@ interface Settings {
   tileset: string;
   buildingMinZoom: number | null;
   addressNumberMinZoom: number | null;
+  navigationBuildings3D: boolean;
 }
 
 const settings: Settings = {
@@ -55,6 +61,7 @@ const settings: Settings = {
   tileset: "remaply",
   buildingMinZoom: BUILDING_MIN_ZOOM,
   addressNumberMinZoom: ADDRESS_NUMBER_MIN_ZOOM,
+  navigationBuildings3D: true,
 };
 
 /**
@@ -73,6 +80,7 @@ export function configure(options: RemaplyOptions): void {
   if (options.mapStyleUrl !== undefined) settings.mapStyleUrl = options.mapStyleUrl.trim();
   if (options.buildingMinZoom !== undefined) settings.buildingMinZoom = options.buildingMinZoom;
   if (options.addressNumberMinZoom !== undefined) settings.addressNumberMinZoom = options.addressNumberMinZoom;
+  if (options.navigationBuildings3D !== undefined) settings.navigationBuildings3D = options.navigationBuildings3D;
   if (isSecretKey(settings.apiKey) && typeof console !== "undefined") {
     console.error(
       "[Remaply] A secret API key (rmp_sk_) was passed to configure(). It is never sent from a browser: " +
@@ -105,4 +113,5 @@ export function resetForTests(): void {
   settings.tileset = "remaply";
   settings.buildingMinZoom = BUILDING_MIN_ZOOM;
   settings.addressNumberMinZoom = ADDRESS_NUMBER_MIN_ZOOM;
+  settings.navigationBuildings3D = true;
 }

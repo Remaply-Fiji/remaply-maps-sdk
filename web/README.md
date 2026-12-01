@@ -29,7 +29,8 @@ map.fitBounds();
 | **Directions** | `route()`: routes for car, motorcycle, walking, cycling and truck, with alternatives, stops and turn-by-turn steps |
 | **API key** | `configure()`: one publishable key; it goes only to the Remaply API, never to other hosts |
 
-Turn-by-turn navigation is in the Android and iOS SDKs only.
+The navigation screen (guidance, voice, rerouting) is in the Android and iOS SDKs; the web package
+has the navigation map mode and camera (see [Navigation mode](#navigation-mode)).
 
 ## Install
 
@@ -128,6 +129,28 @@ the reason itself and `ready` rejects. `map.reloadStyle()` tries again.
 `map.maplibre` is the MapLibre map underneath, for anything else (layers, events, camera).
 `mapOptions` passes more MapLibre options (`maxZoom`, `hash`, `cooperativeGestures`...). The
 attribution control is always on: the data licences require it.
+
+### Navigation mode
+
+While someone drives along a route, switch the map to navigation mode, as the apps do: buildings
+in 3D, and buildings and building numbers one zoom level earlier. Follow the driver with the apps'
+camera:
+
+```ts
+import { NAVIGATION_CAMERA, navigationZoom } from "@remaply/maps";
+
+map.setNavigating(true); // or setNavigationMode(maplibreMap, true) on your own MapLibre map
+map.maplibre.easeTo({
+  center: [lon, lat],
+  bearing: heading,
+  zoom: navigationZoom(speedMps), // 17 in town, 16 from 60 km/h, 15.5 from 90 km/h
+  pitch: NAVIGATION_CAMERA.TILT, // 50°
+});
+map.setNavigating(false); // back to the normal map
+```
+
+`configure({ navigationBuildings3D: false })` keeps the buildings flat while navigating.
+Turn-by-turn guidance itself (the navigation screen, voice, rerouting) is in the Android and iOS SDKs.
 
 ### Your own MapLibre map
 

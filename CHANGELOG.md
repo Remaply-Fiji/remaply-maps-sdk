@@ -6,6 +6,20 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [web-0.2.0] - 2026-12-01
+
+### Added
+
+- Web: **navigation mode**, as in the apps. `setNavigationMode(map, on)` (or
+  `RemaplyMap.setNavigating(on)`) shows the buildings in 3D, raised to their height (`height_m`, else
+  `num_floors` at 3 m, else 6 m; `min_floors` raises the base), and buildings and building numbers one
+  zoom level earlier. `loadStyle()` adds the hidden navigation layers (`-app-navigation`), like the
+  mobile style loader. `configure({ navigationBuildings3D: false })` keeps buildings flat.
+- Web: `NAVIGATION_CAMERA` and `navigationZoom(speedMps)`, the apps' follow camera (zoom 17 in town,
+  16 from 60 km/h, 15.5 from 90 km/h, 50° tilt).
+
+## [web-0.1.0] - 2026-12-01
+
 ### Added
 
 - **Web package `@remaply/maps` 0.1.0** (in `web/`), for websites, on MapLibre GL JS 5 or 6: the

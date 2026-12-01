@@ -20,6 +20,7 @@ import { RemaplyApiError, apiKeyErrorMessage, isCancelled } from "./errors.js";
 import { boundsOf, type Bounds, type LatLon, unwrapLongitudes } from "./geo.js";
 import { isSecretKey } from "./security.js";
 import { MapStyleError, firstFont, loadStyle } from "./style.js";
+import { setNavigationMode } from "./navigation.js";
 
 /** Where the map opens before anything else is known: Suva, Fiji, at the zoom buildings show from. */
 export const DEFAULT_CENTER: LatLon = { lat: -18.1416, lon: 178.4419 };
@@ -169,6 +170,7 @@ export class RemaplyMap {
   private resolveReady!: () => void;
   private rejectReady!: (error: unknown) => void;
   private removed = false;
+  private navigating = false;
 
   constructor(options: RemaplyMapOptions) {
     this.options = options;
@@ -250,6 +252,15 @@ export class RemaplyMap {
     }
   }
 
+  /**
+   * Navigation mode: 3D buildings, and buildings and building numbers one zoom level earlier.
+   * Kept across `reloadStyle()`. Move the camera with NAVIGATION_CAMERA / navigationZoom.
+   */
+  setNavigating(on: boolean): void {
+    this.navigating = on;
+    if (this.maplibre.getSource("remaply")) setNavigationMode(this.maplibre, on);
+  }
+
   /** Replace the markers. */
   setMarkers(markers: readonly MapMarker[]): void {
     this.markers = markers;
@@ -296,6 +307,7 @@ export class RemaplyMap {
   private addOverlays(): void {
     const map = this.maplibre;
     if (map.getSource(ROUTE_SOURCE)) return;
+    if (this.navigating && map.getSource("remaply")) setNavigationMode(map, true);
     ensurePinImages(map);
     // Routes under the first label layer, so road names stay readable over them.
     const firstSymbol = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
