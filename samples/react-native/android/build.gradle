@@ -1,0 +1,32 @@
+buildscript {
+    ext {
+        buildToolsVersion = "37.0.0"
+        // The Remaply Maps SDK needs Android 8.0 (API 26).
+        minSdkVersion = 26
+        compileSdkVersion = 37
+        targetSdkVersion = 36
+        ndkVersion = "27.1.12297006"
+        kotlinVersion = "2.2.0"
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle")
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
+
+// SDK development: the Remaply SDK as published from this repository with
+// `./gradlew publishToMavenLocal` (see README.md), before that version is on JitPack.
+allprojects {
+    repositories {
+        mavenLocal {
+            content { includeGroup "com.github.Remaply-Fiji.remaply-maps-sdk" }
+        }
+    }
+}
