@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from 'vitest';
-import { apiKeyPlaceholderBlock, raiseVersion, setApiKeyPlaceholder } from '../plugin/src/helpers';
+import {
+  addBackgroundModes,
+  apiKeyPlaceholderBlock,
+  NAVIGATION_BACKGROUND_MODES,
+  raiseVersion,
+  setApiKeyPlaceholder,
+} from '../plugin/src/helpers';
 
 const gradle = `android {
     namespace "com.example"
@@ -55,5 +61,27 @@ describe('raiseVersion', () => {
     expect(raiseVersion('17', '16.0')).toBe('17');
     expect(raiseVersion('16', '16.0')).toBe('16');
     expect(raiseVersion('latest', '16.0')).toBe('16.0');
+  });
+});
+
+describe('addBackgroundModes', () => {
+  it('adds location and audio when the app has none', () => {
+    expect(addBackgroundModes(undefined, NAVIGATION_BACKGROUND_MODES)).toEqual([
+      'location',
+      'audio',
+    ]);
+  });
+
+  it("keeps the app's own modes and does not repeat one", () => {
+    expect(
+      addBackgroundModes(['remote-notification', 'audio'], NAVIGATION_BACKGROUND_MODES)
+    ).toEqual(['remote-notification', 'audio', 'location']);
+  });
+
+  it('ignores a malformed value', () => {
+    expect(addBackgroundModes('location', NAVIGATION_BACKGROUND_MODES)).toEqual([
+      'location',
+      'audio',
+    ]);
   });
 });

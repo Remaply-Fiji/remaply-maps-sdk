@@ -5,10 +5,25 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
+    <!-- Background navigation: a foreground service of type location keeps guidance going while
+         the app is in the background, with a notification showing the next turn. Location
+         permission while in use is enough, as navigation starts in the foreground. Apps that do
+         not want it remove these with tools:node="remove" (see docs/navigation.md). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Spoken instructions use the system text-to-speech engine. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
+
+    <application>
+        <service
+            android:name="com.remaply.maps.compose.NavigationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+    </application>
 </manifest>

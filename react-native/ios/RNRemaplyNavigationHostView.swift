@@ -13,6 +13,7 @@ public final class RNRemaplyNavigationHostView: UIView {
     @objc public var tripJson: String = "" { didSet { startIfReady() } }
     @objc public var profile: String = "car"
     @objc public var simulate: Bool = false
+    @objc public var backgroundNavigation: Bool = true
 
     @objc public var onExit: (([String: Any]) -> Void)?
     @objc public var onArrive: (([String: Any]) -> Void)?
@@ -71,6 +72,7 @@ public final class RNRemaplyNavigationHostView: UIView {
                 waypoints: decodedWaypoints,
                 profile: travel,
                 simulate: simulate,
+                backgroundNavigation: backgroundNavigation,
                 onExit: onExit,
                 onArrive: onArrive,
                 onStateChange: onStateChange
@@ -91,6 +93,7 @@ public final class RNRemaplyNavigationHostView: UIView {
             origin: origin,
             profile: travel,
             simulate: simulate,
+            backgroundNavigation: backgroundNavigation,
             onExit: onExit,
             onArrive: onArrive,
             onStateChange: onStateChange

@@ -15,6 +15,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -51,12 +52,18 @@ open class RemaplyNavigationAndroidView @JvmOverloads constructor(
 
     var listener: Listener? = null
 
+    /**
+     * Keep guiding while the app is in the background, with a notification showing the next turn
+     * (see `RemaplyNavigationView`'s `backgroundNavigation`). Default true. Set it before `start`.
+     */
+    var backgroundNavigation: Boolean = true
+
     private sealed interface Trip {
         class ToDestination(val destination: Waypoint, val origin: LatLon?) : Trip
         class AlongRoute(val route: Route, val waypoints: List<Waypoint>) : Trip
     }
 
-    private class Session(val trip: Trip, val profile: TravelProfile, val simulate: Boolean)
+    private class Session(val trip: Trip, val profile: TravelProfile, val simulate: Boolean, val background: Boolean)
 
     private var session by mutableStateOf<Session?>(null)
 
@@ -78,6 +85,7 @@ open class RemaplyNavigationAndroidView @JvmOverloads constructor(
                         simulate = current.simulate,
                         onArrive = onArrive,
                         onStateChange = onStateChange,
+                        backgroundNavigation = current.background,
                     )
                     is Trip.AlongRoute -> RemaplyNavigationView(
                         route = trip.route,
@@ -88,6 +96,7 @@ open class RemaplyNavigationAndroidView @JvmOverloads constructor(
                         simulate = current.simulate,
                         onArrive = onArrive,
                         onStateChange = onStateChange,
+                        backgroundNavigation = current.background,
                     )
                 }
             }
@@ -100,12 +109,12 @@ open class RemaplyNavigationAndroidView @JvmOverloads constructor(
 
     /** Navigate to [destination], routing from the user's position (or [origin]). Only the first start counts. */
     fun start(destination: Waypoint, origin: LatLon?, profile: TravelProfile, simulate: Boolean) {
-        if (session == null) session = Session(Trip.ToDestination(destination, origin), profile, simulate)
+        if (session == null) session = Session(Trip.ToDestination(destination, origin), profile, simulate, backgroundNavigation)
     }
 
     /** Navigate along [route]; [waypoints] are the start, then the stops and destination. Only the first start counts. */
     fun start(route: Route, waypoints: List<Waypoint>, profile: TravelProfile, simulate: Boolean) {
-        if (session == null) session = Session(Trip.AlongRoute(route, waypoints), profile, simulate)
+        if (session == null) session = Session(Trip.AlongRoute(route, waypoints), profile, simulate, backgroundNavigation)
     }
 
     /** End the session and release the screen now. The view is unusable afterwards. */
@@ -127,7 +136,11 @@ internal fun HostedActivity(activity: ComponentActivity?, content: @Composable (
         CompositionLocalProvider(
             LocalActivityResultRegistryOwner provides activity,
             LocalOnBackPressedDispatcherOwner provides activity,
+            LocalHostActivity provides activity,
             content = content,
         )
     }
 }
+
+/** The activity given to [HostedActivity], when the composition's context is not that activity. */
+internal val LocalHostActivity = staticCompositionLocalOf<ComponentActivity?> { null }

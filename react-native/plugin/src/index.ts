@@ -12,12 +12,16 @@
  *  - the API key: Android's `REMAPLY_API_KEY` manifest placeholder and iOS's Info.plist entry. Without
  *    `apiKey`, both take `REMAPLY_API_KEY` from the build's environment (e.g. an EAS secret);
  *  - the iOS location permission text (`NSLocationWhenInUseUsageDescription`);
+ *  - the iOS background modes for navigation in the background (`location`, `audio`), unless
+ *    `backgroundNavigation` is false;
  *  - the minimum versions the SDK needs: Android 8.0 (API 26) and iOS 16.
  */
 
 import type { ConfigPlugin } from '@expo/config-plugins';
 import {
+  addBackgroundModes,
   apiKeyPlaceholderBlock,
+  NAVIGATION_BACKGROUND_MODES,
   MIN_ANDROID_SDK,
   MIN_IOS_VERSION,
   raiseVersion,
@@ -43,12 +47,17 @@ export interface RemaplyMapsPluginProps {
   apiKey?: string;
   /** Why the app uses the location, shown by iOS when it asks. */
   locationWhenInUsePermission?: string;
+  /**
+   * Add the iOS background modes (`location`, `audio`) that keep navigation going while the app
+   * is in the background. Default true. Android needs nothing: the SDK's manifest declares it.
+   */
+  backgroundNavigation?: boolean;
 }
 
 const DEFAULT_LOCATION_TEXT = 'Your location is shown on the map and used for navigation.';
 
 const withRemaplyMaps: ConfigPlugin<RemaplyMapsPluginProps | void> = (config, props) => {
-  const { apiKey, locationWhenInUsePermission } = props ?? {};
+  const { apiKey, locationWhenInUsePermission, backgroundNavigation = true } = props ?? {};
   if (apiKey !== undefined && /^rmp_sk_/.test(apiKey.trim())) {
     throw new Error(
       '@remaply/maps-react-native: apiKey is a secret key (rmp_sk_). Apps must use a publishable rmp_pk_ key.'
@@ -85,6 +94,12 @@ const withRemaplyMaps: ConfigPlugin<RemaplyMapsPluginProps | void> = (config, pr
       locationWhenInUsePermission ??
       (c.modResults.NSLocationWhenInUseUsageDescription as string | undefined) ??
       DEFAULT_LOCATION_TEXT;
+    if (backgroundNavigation) {
+      c.modResults.UIBackgroundModes = addBackgroundModes(
+        c.modResults.UIBackgroundModes,
+        NAVIGATION_BACKGROUND_MODES
+      );
+    }
     return c;
   });
 

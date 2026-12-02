@@ -142,7 +142,11 @@ Along a route the user picked (e.g. an alternative), with its waypoints (start, 
 `onExit`. The trip is read when the view appears: to navigate somewhere else, show a new view (for
 example with another `key`).
 
-**Background.** Guidance follows the user while the app is in the foreground, as in the native SDK.
+**Background.** Guidance carries on while the app is in the background (screen locked, another
+app open), as in the native SDK: on Android with a notification showing the next turn, on iOS with
+`location` and `audio` in `UIBackgroundModes`, which the Expo plugin adds (bare apps add them to
+Info.plist). `backgroundNavigation={false}` turns it off. See
+[Navigation → Background](navigation.md#background).
 
 ## Errors
 
