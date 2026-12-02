@@ -6,18 +6,7 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
-## [web-0.2.0] - 2026-12-01
-
-### Added
-
-- Web: **route preview** for planning routes. `RoutePreview` draws routes on any MapLibre map showing
-  the Remaply style: the chosen route blue (`#1A73E8`, as in the Android and iOS SDKs),
-  alternatives grey behind it, under the map's labels; the start and destination as labelled
-  markers ("From: …", "To: …") with a dotted link to where the route meets the road. It survives
-  style changes. `routePreviewGeoJson()` gives the same as GeoJSON; `ROUTE_COLORS` the colours.
-- Web: `RemaplyMap.setRouteEnds(from, to)`; `RemaplyMap.setRoutes()` now draws through `RoutePreview`.
-
-## [web-0.1.0] - 2026-12-01
+## [0.5.0] - 2026-12-02
 
 ### Added
 
@@ -36,6 +25,21 @@ All notable changes to the Remaply Maps SDK. The format follows
     (`backgroundNavigation: false` in its options to leave them out).
 - Voice instructions lower other audio (music, podcasts) while they speak, and bring it back up
   after, on both platforms.
+
+## [web-0.2.0] - 2026-12-01
+
+### Added
+
+- Web: **route preview** for planning routes. `RoutePreview` draws routes on any MapLibre map showing
+  the Remaply style: the chosen route blue (`#1A73E8`, as in the Android and iOS SDKs),
+  alternatives grey behind it, under the map's labels; the start and destination as labelled
+  markers ("From: …", "To: …") with a dotted link to where the route meets the road. It survives
+  style changes. `routePreviewGeoJson()` gives the same as GeoJSON; `ROUTE_COLORS` the colours.
+- Web: `RemaplyMap.setRouteEnds(from, to)`; `RemaplyMap.setRoutes()` now draws through `RoutePreview`.
+
+## [web-0.1.0] - 2026-12-01
+
+### Added
 
 - **Web package `@remaply/maps` 0.1.0** (in `web/`), for websites, on MapLibre GL JS 5 or 6: the
   Remaply map (`RemaplyMap`, or `loadStyle()` + `transformRequest` for your own MapLibre map) with
