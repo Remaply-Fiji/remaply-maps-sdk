@@ -87,7 +87,8 @@ if (navigating) {
 ```
 
 `RemaplyNavigationView` fills its space and handles everything: location permission, the route from
-the user's position, voice, the follow camera, rerouting and arrival. Show it as a full screen
+the user's position, voice, the follow camera, rerouting and arrival. It keeps guiding in the
+background, with a notification showing the next turn ([Background](navigation.md#background)). Show it as a full screen
 (a destination in your navigation graph, or instead of your screen's content as above).
 
 Try it without driving: `simulate = true` drives the route by itself. More in

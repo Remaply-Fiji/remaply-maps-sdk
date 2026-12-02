@@ -77,8 +77,59 @@ Back (Android), the X button and *Done* after arriving all call `onExit`; remove
 
 ### Background
 
-Navigation follows the user while the app is in the foreground. Guidance in the background (screen
-off, another app open) is not supported yet.
+Guidance carries on while the app is in the background: the screen locked, another app open, an
+incoming call. The voice keeps saying the turns, the route updates, and rerouting works. Location
+permission *while using the app* is enough, as navigation starts in the foreground; the SDK never
+asks for *Always*.
+
+**Android.** A foreground service keeps the trip going, with a notification showing the next turn
+and the time and distance left. Tapping it opens the app; *End* ends the trip and closes the screen
+(as `onExit`). The SDK's manifest declares the service and its permissions
+(`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`), so there is nothing to
+add. On Android 13 and later the screen asks to show notifications along with location; without it,
+navigation still works and Android lists the trip in its task manager instead.
+
+Google Play asks apps that use a `location` foreground service to declare it in Play Console
+(*App content → Foreground service permissions*), with a short video of navigation. If your app
+does not navigate in the background, remove them in your manifest:
+
+```xml
+<manifest xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove" />
+    <application>
+        <service android:name="com.remaply.maps.compose.NavigationService" tools:node="remove" />
+    </application>
+</manifest>
+```
+
+and pass `backgroundNavigation = false`.
+
+**iOS.** Add `location` and `audio` to `UIBackgroundModes` in Info.plist (in Xcode: *Signing &
+Capabilities → Background Modes → Location updates* and *Audio, AirPlay, and Picture in Picture*):
+
+```xml
+<key>UIBackgroundModes</key>
+<array>
+    <string>location</string>
+    <string>audio</string>
+</array>
+```
+
+iOS shows the blue location pill while the app follows the user in the background. Without these
+modes, guidance pauses in the background and picks up again when the user comes back. App Review
+expects apps with the `location` mode to use it for a visible feature such as navigation.
+
+**Turning it off.** `backgroundNavigation = false` (Android) or `backgroundNavigation: false` (iOS):
+guidance then pauses in the background, as in earlier versions.
+
+**Ending.** The trip ends when the user leaves the screen (X, Back, *Done*), when your app removes
+the screen, or with the notification's *End*. On Android it carries on when the activity is
+recreated (rotation), as long as your app shows the navigation screen again; keep the screen's state
+with `rememberSaveable` or a `ViewModel`. If the app is swiped away or the system ends it, the trip
+is lost and the user starts again.
+
+Simulated drives (`simulate = true`) run in the background too, once the app has location
+permission.
 
 ## Your own navigation UI
 

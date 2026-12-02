@@ -8,6 +8,22 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ### Added
 
+- **Navigation in the background** (Android, iOS, React Native): `RemaplyNavigationView` keeps
+  guiding while the app is in the background (screen locked, another app open), with voice and
+  rerouting. On by default; `backgroundNavigation = false` turns it off. Location permission while
+  using the app is enough.
+  - Android: a `location` foreground service, declared in the SDK's manifest, with a notification
+    showing the next turn and an *End* action. The screen also asks for the notification permission
+    on Android 13+. A trip survives the activity being recreated (rotation) when the app shows the
+    navigation screen again.
+  - iOS: background location while a trip is on, when the app has `location` (and `audio`, for the
+    voice while locked) in `UIBackgroundModes`. Without them, guidance pauses in the background as
+    before.
+  - React Native: the `backgroundNavigation` prop; the Expo plugin adds the iOS background modes
+    (`backgroundNavigation: false` in its options to leave them out).
+- Voice instructions lower other audio (music, podcasts) while they speak, and bring it back up
+  after, on both platforms.
+
 - **Web package `@remaply/maps` 0.1.0** (in `web/`), for websites, on MapLibre GL JS 5 or 6: the
   Remaply map (`RemaplyMap`, or `loadStyle()` + `transformRequest` for your own MapLibre map) with
   markers, routes and camera control; `search()` and `nearby()`; `route()` with alternatives, stops

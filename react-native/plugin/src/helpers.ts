@@ -52,6 +52,17 @@ export function raiseVersion(current: string | undefined, minimum: string): stri
   return current;
 }
 
+/** iOS background modes for navigation in the background: positions, and the voice while locked. */
+export const NAVIGATION_BACKGROUND_MODES = ['location', 'audio'];
+
+/** `modes` (Info.plist `UIBackgroundModes`) with `added` too, keeping the app's own and their order. */
+export function addBackgroundModes(modes: unknown, added: readonly string[]): string[] {
+  const current = Array.isArray(modes)
+    ? modes.filter((m): m is string => typeof m === 'string')
+    : [];
+  return [...current, ...added.filter((m) => !current.includes(m))];
+}
+
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 }

@@ -65,6 +65,7 @@ using namespace facebook::react;
   // Before the trip: setting the trip may start navigation.
   _host.profile = [NSString stringWithUTF8String:next.profile.c_str()];
   _host.simulate = next.simulate;
+  _host.backgroundNavigation = next.backgroundNavigation;
   _host.tripJson = [NSString stringWithUTF8String:next.tripJson.c_str()];
   [super updateProps:props oldProps:oldProps];
 }

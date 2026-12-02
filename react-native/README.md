@@ -68,6 +68,12 @@ Leave `apiKey` out to take `REMAPLY_API_KEY` from the build environment (e.g. an
   <string>$(REMAPLY_API_KEY)</string>
   <key>NSLocationWhenInUseUsageDescription</key>
   <string>Your location is shown on the map and used for navigation.</string>
+  <!-- Navigation in the background: positions, and the voice while locked. -->
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>location</string>
+    <string>audio</string>
+  </array>
   ```
 
   `platform :ios, '16.0'` in the Podfile, then `cd ios && pod install`.

@@ -16,6 +16,7 @@ export interface NativeProps extends ViewProps {
   /** `car`, `motorcycle`, `foot`, `bicycle` or `truck`. */
   profile?: WithDefault<string, 'car'>;
   simulate?: WithDefault<boolean, false>;
+  backgroundNavigation?: WithDefault<boolean, true>;
   onExit?: DirectEventHandler<Readonly<{}>>;
   onArrive?: DirectEventHandler<Readonly<{}>>;
   /** The navigation state as JSON (see `NavigationProgress`). */

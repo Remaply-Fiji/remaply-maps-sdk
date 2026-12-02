@@ -72,11 +72,17 @@ More in [Map](map.md).
 
 ## 4. Navigate
 
-Add to **Info.plist** (navigation needs the user's location):
+Add to **Info.plist** (navigation needs the user's location, and keeps guiding in the background
+with these background modes):
 
 ```xml
 <key>NSLocationWhenInUseUsageDescription</key>
 <string>Your location is used for turn-by-turn navigation.</string>
+<key>UIBackgroundModes</key>
+<array>
+    <string>location</string>
+    <string>audio</string>
+</array>
 ```
 
 then:
@@ -94,8 +100,8 @@ Button("Navigate") { navigating = true }
 ```
 
 `RemaplyNavigationView` handles location permission, the route from the user's position, voice,
-the follow camera, rerouting and arrival. Try it without driving: `simulate: true`. More in
-[Navigation](navigation.md).
+the follow camera, rerouting and arrival, and keeps guiding with the screen locked. Try it without
+driving: `simulate: true`. More in [Navigation](navigation.md).
 
 ## Search and directions without UI
 

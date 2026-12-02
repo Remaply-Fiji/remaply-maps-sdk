@@ -18,7 +18,8 @@ import SwiftUI
 /// ```
 ///
 /// The app needs `NSLocationWhenInUseUsageDescription` in Info.plist (except for simulated drives
-/// with an `origin`). The view asks for permission when needed.
+/// with an `origin`). The view asks for permission when needed. For guidance in the background, add
+/// `location` and `audio` to `UIBackgroundModes`.
 public struct RemaplyNavigationView: View {
     @StateObject private var model: NavigationModel
 
@@ -32,11 +33,15 @@ public struct RemaplyNavigationView: View {
     ///   - onArrive: the user reached `destination`.
     ///   - onStateChange: each change of the navigation session: progress along the route,
     ///     rerouting, arrival. For apps that show or record progress outside the screen.
+    ///   - backgroundNavigation: keep guiding while the app is in the background (screen locked,
+    ///     another app open). Needs `location` and `audio` in the app's `UIBackgroundModes`;
+    ///     without them, guidance pauses in the background as before.
     public init(
         destination: Waypoint,
         origin: CLLocationCoordinate2D? = nil,
         profile: TravelProfile = .car,
         simulate: Bool = false,
+        backgroundNavigation: Bool = true,
         onExit: @escaping () -> Void,
         onArrive: (() -> Void)? = nil,
         onStateChange: ((NavigationState) -> Void)? = nil
@@ -45,6 +50,7 @@ public struct RemaplyNavigationView: View {
             plan: .destination(destination, origin: origin.map(LatLon.init)),
             profile: profile,
             simulate: simulate,
+            background: backgroundNavigation,
             onExit: onExit,
             onArrive: onArrive,
             onStateChange: onStateChange
@@ -59,6 +65,7 @@ public struct RemaplyNavigationView: View {
         waypoints: [Waypoint],
         profile: TravelProfile = .car,
         simulate: Bool = false,
+        backgroundNavigation: Bool = true,
         onExit: @escaping () -> Void,
         onArrive: (() -> Void)? = nil,
         onStateChange: ((NavigationState) -> Void)? = nil
@@ -67,6 +74,7 @@ public struct RemaplyNavigationView: View {
             plan: .route(route, waypoints: waypoints),
             profile: profile,
             simulate: simulate,
+            background: backgroundNavigation,
             onExit: onExit,
             onArrive: onArrive,
             onStateChange: onStateChange
@@ -182,8 +190,8 @@ private struct SetupCard: View {
     }
 }
 
-/// The navigation session behind ``RemaplyNavigationView``: the shared navigator, fed by Core
-/// Location (or its own simulation), speaking through AVSpeechSynthesizer.
+/// What ``RemaplyNavigationView`` shows: finding the start and the route, then the trip in
+/// ``NavigationSession``, which is fed by Core Location (or its own simulation) and speaks.
 final class NavigationModel: ObservableObject {
     enum Plan {
         case destination(Waypoint, origin: LatLon?)
@@ -202,21 +210,23 @@ final class NavigationModel: ObservableObject {
     private let plan: Plan
     private let profile: TravelProfile
     private let simulate: Bool
+    private let background: Bool
     private let onExit: () -> Void
     private let onArrive: (() -> Void)?
     private let onStateChange: ((NavigationState) -> Void)?
-    private let navigator = Remaply.shared.createNavigator()
-    private let location = DeviceLocation()
-    private let speech = Speech()
+    private let session = NavigationSession.shared
     private var watcher: RemaplyCore.Cancellable?
     private var lastFix: LocationFix?
     private var started = false
     private var arrived = false
+    /// The number of this screen's trip in the session, 0 before it starts.
+    private var trip = 0
 
     init(
         plan: Plan,
         profile: TravelProfile,
         simulate: Bool,
+        background: Bool,
         onExit: @escaping () -> Void,
         onArrive: (() -> Void)?,
         onStateChange: ((NavigationState) -> Void)? = nil
@@ -224,19 +234,18 @@ final class NavigationModel: ObservableObject {
         self.plan = plan
         self.profile = profile
         self.simulate = simulate
+        self.background = background
         self.onExit = onExit
         self.onArrive = onArrive
         self.onStateChange = onStateChange
-        state = navigator.state.value as! NavigationState
-        watcher = navigator.watch { [weak self] state in self?.update(state) }
-        navigator.speechListener = { [weak self] text in self?.speech.say(text) }
-        location.onFix = { [weak self] fix in self?.received(fix) }
-        location.onAuthorizationChange = { [weak self] granted in self?.authorizationChanged(granted) }
+        state = session.state
+        watcher = session.navigator.watch { [weak self] state in self?.update(state) }
+        session.onFix = { [weak self] fix in self?.received(fix) }
+        session.onAuthorizationChange = { [weak self] granted in self?.authorizationChanged(granted) }
     }
 
     deinit {
         watcher?.cancel()
-        navigator.close()
     }
 
     func begin() {
@@ -244,7 +253,7 @@ final class NavigationModel: ObservableObject {
         started = true
         switch plan {
         case let .route(route, waypoints):
-            navigator.start(route: route, waypoints: waypoints, profile: profile, simulate: simulate)
+            trip = session.start(route: route, waypoints: waypoints, profile: profile, simulate: simulate, background: background)
             setup = .ready
             if !simulate { startLocation() }
         case let .destination(_, origin):
@@ -258,9 +267,12 @@ final class NavigationModel: ObservableObject {
     }
 
     func end() {
-        location.stop()
-        speech.stop()
-        navigator.stop()
+        if trip != 0 {
+            session.stop(trip: trip)
+        } else if !session.state.isActive {
+            // Left while finding the start: stop looking.
+            session.location.stop()
+        }
     }
 
     func exit() {
@@ -273,8 +285,7 @@ final class NavigationModel: ObservableObject {
     }
 
     func setMuted(_ muted: Bool) {
-        navigator.setMuted(muted: muted)
-        if muted { speech.stop() }
+        session.setMuted(muted)
     }
 
     private var startPoint: LatLon? {
@@ -293,6 +304,7 @@ final class NavigationModel: ObservableObject {
     }
 
     private func startLocation() {
+        let location = session.location
         if location.isDenied {
             setup = .failed("Navigation needs your location. Allow location access in Settings.")
         } else if location.hasPermission {
@@ -304,7 +316,7 @@ final class NavigationModel: ObservableObject {
 
     private func authorizationChanged(_ granted: Bool) {
         if granted {
-            location.start()
+            session.location.start()
         } else if setup == .locating {
             setup = .failed("Navigation needs your location. Allow location access in Settings.")
         }
@@ -315,7 +327,6 @@ final class NavigationModel: ObservableObject {
         if setup == .locating, case .destination = plan {
             routeFrom(fix.location)
         }
-        if !simulate { navigator.onLocation(fix: fix) }
     }
 
     private func routeFrom(_ start: LatLon) {
@@ -325,8 +336,8 @@ final class NavigationModel: ObservableObject {
             do {
                 let routes = try await Remaply.shared.directions.route(points: [start, destination.location], profile: profile, alternatives: 0)
                 guard let route = routes.first else { throw NSError(domain: "Remaply", code: 0) }
-                navigator.start(route: route, waypoints: [Waypoint(label: "Start", location: start), destination], profile: profile, simulate: simulate)
-                if !simulate, let fix = lastFix { navigator.onLocation(fix: fix) }
+                trip = session.start(route: route, waypoints: [Waypoint(label: "Start", location: start), destination], profile: profile, simulate: simulate, background: background)
+                if !simulate, let fix = lastFix { session.navigator.onLocation(fix: fix) }
                 setup = .ready
             } catch {
                 setup = .failed(RemaplySDK.message(for: error))

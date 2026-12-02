@@ -42,8 +42,27 @@ final class DeviceLocation: NSObject, CLLocationManagerDelegate {
 
     func stop() {
         updating = false
+        background = false
         manager.stopUpdatingLocation()
     }
+
+    /// Keep getting positions while the app is in the background, for navigation. Only when the
+    /// app declares the `location` background mode: without it, Core Location would throw.
+    var background = false {
+        didSet {
+            let on = background && Self.declaresBackgroundLocation
+            guard manager.allowsBackgroundLocationUpdates != on else { return }
+            manager.allowsBackgroundLocationUpdates = on
+            manager.pausesLocationUpdatesAutomatically = !on
+            manager.showsBackgroundLocationIndicator = on
+        }
+    }
+
+    /// `location` in the app's `UIBackgroundModes` (Info.plist).
+    static let declaresBackgroundLocation: Bool = {
+        let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String] ?? []
+        return modes.contains("location")
+    }()
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         if manager.authorizationStatus != .notDetermined { onAuthorizationChange?(hasPermission) }

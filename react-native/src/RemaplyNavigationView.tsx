@@ -13,6 +13,12 @@ interface CommonProps {
   profile?: TravelProfile;
   /** Drive the route by itself instead of following GPS: for demos and testing. */
   simulate?: boolean;
+  /**
+   * Keep guiding while the app is in the background (screen locked, another app open). Default
+   * true. Android shows a notification with the next turn. iOS needs `location` and `audio` in
+   * `UIBackgroundModes` (the Expo plugin adds them); without them, guidance pauses in the background.
+   */
+  backgroundNavigation?: boolean;
   /** The user closed navigation (the X button, Back on Android, or Done after arriving). Remove the view then. */
   onExit: () => void;
   /** The user reached the destination. */
@@ -64,6 +70,7 @@ export function RemaplyNavigationView(props: RemaplyNavigationViewProps) {
     style,
     profile = 'car',
     simulate = false,
+    backgroundNavigation = true,
     onExit,
     onArrive,
     onProgress,
@@ -96,6 +103,7 @@ export function RemaplyNavigationView(props: RemaplyNavigationViewProps) {
       tripJson={tripJson}
       profile={profile}
       simulate={simulate}
+      backgroundNavigation={backgroundNavigation}
       onExit={() => onExit()}
       onArrive={onArrive ? () => onArrive() : undefined}
       onStateChange={onProgress || onReroute ? onStateChange : undefined}

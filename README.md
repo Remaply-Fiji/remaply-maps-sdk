@@ -33,7 +33,7 @@ RemaplyNavigationView(
 | **Map** | The Remaply map style and vector tiles (roads, buildings, building numbers, places), with markers, route lines, the user's position and camera control |
 | **Search** | Places and addresses as you type, biased to a location; nearby search by category |
 | **Directions** | Routes for car, motorcycle, walking, cycling and truck, with alternatives, stops and turn-by-turn steps |
-| **Navigation** | A complete navigation screen: maneuver banner with the next road and the turn after it, spoken instructions, a camera that follows the user, speed, automatic rerouting, multi-stop trips, arrival. Or the navigation engine alone, to build your own UI |
+| **Navigation** | A complete navigation screen: maneuver banner with the next road and the turn after it, spoken instructions, a camera that follows the user, speed, automatic rerouting, multi-stop trips, arrival, and guidance in the background (screen locked, another app open). Or the navigation engine alone, to build your own UI |
 | **Simulation** | Drive any route without GPS, for demos and testing |
 
 The map, search, directions and navigation logic is written once in Kotlin Multiplatform and shared
@@ -123,6 +123,12 @@ Then add the key to your app's **Info.plist**:
 <string>$(REMAPLY_API_KEY)</string>
 <key>NSLocationWhenInUseUsageDescription</key>
 <string>Your location is shown on the map and used for navigation.</string>
+<!-- Navigation in the background: positions, and the voice while locked. -->
+<key>UIBackgroundModes</key>
+<array>
+    <string>location</string>
+    <string>audio</string>
+</array>
 ```
 
 and set `REMAPLY_API_KEY` as a build setting (or in an `.xcconfig`). See

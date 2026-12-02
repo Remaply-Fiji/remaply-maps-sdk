@@ -8,5 +8,10 @@
 	<!-- The blue dot and navigation. -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location is shown on the map and used for directions and navigation.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>location</string>
+	</array>
 </dict>
 </plist>

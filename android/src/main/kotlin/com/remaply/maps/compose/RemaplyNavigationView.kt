@@ -4,7 +4,11 @@
 package com.remaply.maps.compose
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,12 +35,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +54,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.remaply.maps.Remaply
 import com.remaply.maps.compose.internal.ManeuverBanner
 import com.remaply.maps.compose.internal.MapColors
@@ -54,7 +63,6 @@ import com.remaply.maps.compose.internal.MuteButton
 import com.remaply.maps.compose.internal.NavigationSheet
 import com.remaply.maps.compose.internal.RecenterButton
 import com.remaply.maps.compose.internal.SpeedBadge
-import com.remaply.maps.compose.internal.Speech
 import com.remaply.maps.directions.Route
 import com.remaply.maps.directions.TravelProfile
 import com.remaply.maps.directions.Waypoint
@@ -87,6 +95,9 @@ import kotlinx.coroutines.CancellationException
  * @param onArrive the user reached [destination].
  * @param onStateChange each change of the navigation session: progress along the route, rerouting,
  *   arrival. For apps that show or record progress outside the screen.
+ * @param backgroundNavigation keep guiding while the app is in the background (screen off, another
+ *   app open), with a notification showing the next turn. Needs location permission; on Android
+ *   13+ the screen also asks to show notifications.
  */
 @Composable
 fun RemaplyNavigationView(
@@ -98,27 +109,30 @@ fun RemaplyNavigationView(
     simulate: Boolean = false,
     onArrive: () -> Unit = {},
     onStateChange: ((NavigationState) -> Unit)? = null,
+    backgroundNavigation: Boolean = true,
 ) {
     val context = LocalContext.current
     val needsLocation = !(simulate && origin != null)
     var granted by remember { mutableStateOf(hasLocationPermission(context)) }
     var denied by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        granted = result.values.any { it }
-        denied = !granted
+        granted = hasLocationPermission(context)
+        denied = !granted && needsLocation
     }
     LaunchedEffect(Unit) {
-        if (needsLocation && !granted) {
-            launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        }
+        val wanted = permissionsToAsk(context, location = needsLocation, notifications = backgroundNavigation)
+        if (wanted.isNotEmpty()) launcher.launch(wanted)
     }
 
-    val navigator = rememberNavigator()
+    val navigator = NavigationSession.navigator
     val state by navigator.state.collectAsState()
     ReportState(state, onStateChange)
-    var setup by remember { mutableStateOf<Setup>(Setup.Locating) }
+    var trip by rememberTrip()
+    // This screen's trip outlived the previous one (the activity was recreated): show it.
+    var setup by remember { mutableStateOf(if (trip != 0) Setup.Ready else Setup.Locating) }
     var attempt by remember { mutableIntStateOf(0) }
-    val fix = if (granted && !state.isSimulating) rememberDeviceLocation(granted) else null
+    // Only to find the start: once the trip is on, the session follows the device itself.
+    val fix = if (granted && !state.isActive) rememberDeviceLocation(granted) else null
     val start = origin ?: fix?.location
 
     LaunchedEffect(start != null, profile, attempt) {
@@ -126,7 +140,7 @@ fun RemaplyNavigationView(
         setup = Setup.Routing
         setup = try {
             val route = Remaply.directions.route(listOf(start, destination.location), profile).first()
-            navigator.start(route, listOf(Waypoint("Start", start), destination), profile, simulate)
+            trip = NavigationSession.start(context, route, listOf(Waypoint("Start", start), destination), profile, simulate, backgroundNavigation)
             Setup.Ready
         } catch (e: CancellationException) {
             throw e
@@ -134,13 +148,13 @@ fun RemaplyNavigationView(
             Setup.Failed(directionsErrorMessage(e))
         }
     }
-    LaunchedEffect(fix) { fix?.let(navigator::onLocation) }
+    LaunchedEffect(granted) { if (granted) NavigationSession.startLocation(context) }
 
     val current = when {
         needsLocation && denied -> Setup.Failed("Navigation needs your location. Allow location access in Settings.")
         else -> setup
     }
-    NavigationScreen(navigator, state, current, modifier, onExit, onArrive, onRetry = { attempt++ })
+    NavigationScreen(navigator, state, trip, current, modifier, onExit, onArrive, onRetry = { attempt++ })
 }
 
 /**
@@ -158,24 +172,26 @@ fun RemaplyNavigationView(
     simulate: Boolean = false,
     onArrive: () -> Unit = {},
     onStateChange: ((NavigationState) -> Unit)? = null,
+    backgroundNavigation: Boolean = true,
 ) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(hasLocationPermission(context)) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        granted = result.values.any { it }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        granted = hasLocationPermission(context)
     }
-    val navigator = rememberNavigator()
+    val navigator = NavigationSession.navigator
     val state by navigator.state.collectAsState()
     ReportState(state, onStateChange)
+    var trip by rememberTrip()
+    // This screen's trip outlived the previous one (the activity was recreated): carry on with it.
+    var resume by remember { mutableStateOf(trip != 0) }
     LaunchedEffect(route) {
-        navigator.start(route, waypoints, profile, simulate)
-        if (!simulate && !granted) {
-            launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        }
+        if (resume) resume = false else trip = NavigationSession.start(context, route, waypoints, profile, simulate, backgroundNavigation)
+        val wanted = permissionsToAsk(context, location = !simulate, notifications = backgroundNavigation)
+        if (wanted.isNotEmpty()) launcher.launch(wanted)
     }
-    val fix = if (granted && !simulate) rememberDeviceLocation(granted) else null
-    LaunchedEffect(fix) { fix?.let(navigator::onLocation) }
-    NavigationScreen(navigator, state, Setup.Ready, modifier, onExit, onArrive, onRetry = {})
+    LaunchedEffect(granted) { if (granted) NavigationSession.startLocation(context) }
+    NavigationScreen(navigator, state, trip, Setup.Ready, modifier, onExit, onArrive, onRetry = {})
 }
 
 /** Calls [onStateChange] with each new state, from the composition. */
@@ -192,31 +208,69 @@ private sealed interface Setup {
     data class Failed(val message: String) : Setup
 }
 
-private fun hasLocationPermission(context: android.content.Context): Boolean =
+private fun hasLocationPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-/** A navigator that speaks its instructions, closed when it leaves the composition. */
+/**
+ * The permissions to ask for in one prompt: location, if the trip follows the device, and on
+ * Android 13+ notifications, for the background navigation notification. Navigation works
+ * without the notification; Android then only lists the trip in its task manager.
+ */
+private fun permissionsToAsk(context: Context, location: Boolean, notifications: Boolean): Array<String> = buildList {
+    if (location && !hasLocationPermission(context)) {
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+    if (notifications && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+        add(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}.toTypedArray()
+
+/**
+ * The number of this screen's trip in [NavigationSession], 0 before it starts. Saved, so the screen
+ * Android recreates with the activity (rotation, or reclaiming it while in the background) finds
+ * its trip still on. The trip ends when the screen goes away for good: the app removed it, or the
+ * user left the activity (see [NavigationSession.hidden]).
+ */
 @Composable
-private fun rememberNavigator(): RemaplyNavigator {
-    val context = LocalContext.current
-    val navigator = remember { Remaply.createNavigator() }
-    DisposableEffect(navigator) {
-        val speech = Speech(context)
-        navigator.speechListener = { speech.say(it) }
+private fun rememberTrip(): MutableIntState {
+    val trip = rememberSaveable(saver = TripSaver) { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val activity = LocalHostActivity.current ?: LocalContext.current.findActivity()
+    DisposableEffect(Unit) {
+        NavigationSession.shown()
         onDispose {
-            navigator.speechListener = null
-            speech.shutdown()
-            navigator.close()
+            val gone = when {
+                lifecycle.currentState != Lifecycle.State.DESTROYED || activity == null || activity.isFinishing -> NavigationSession.Gone.FOR_GOOD
+                activity.isChangingConfigurations -> NavigationSession.Gone.RECREATING
+                else -> NavigationSession.Gone.RECLAIMED
+            }
+            NavigationSession.hidden(trip.intValue, gone)
         }
     }
-    return navigator
+    return trip
+}
+
+/** A restored number whose trip has ended since (or a new app process) is 0: start afresh. */
+private val TripSaver = Saver<MutableIntState, Int>(
+    save = { it.intValue },
+    restore = { mutableIntStateOf(if (it == NavigationSession.currentTrip) it else 0) },
+)
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable
 private fun NavigationScreen(
     navigator: RemaplyNavigator,
     state: NavigationState,
+    trip: Int,
     setup: Setup,
     modifier: Modifier,
     onExit: () -> Unit,
@@ -225,9 +279,18 @@ private fun NavigationScreen(
 ) {
     val style = rememberMapStyle()
     var following by remember { mutableStateOf(true) }
+    var exited by remember { mutableStateOf(false) }
     val exit = rememberUpdatedState {
-        navigator.stop()
+        exited = true
+        NavigationSession.stop(trip)
         onExit()
+    }
+    // Ended outside the screen (the notification's End): close it as if the user had.
+    LaunchedEffect(trip, state.isActive) {
+        if (trip != 0 && !state.isActive && !exited) {
+            exited = true
+            onExit()
+        }
     }
     val arrived = state.status == NavigationStatus.ARRIVED
     LaunchedEffect(arrived) { if (arrived) onArrive() }

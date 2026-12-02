@@ -49,6 +49,12 @@ public class RemaplyNavigationViewManager extends SimpleViewManager<RemaplyNavig
     view.simulate = simulate;
   }
 
+  @ReactProp(name = "backgroundNavigation", defaultBoolean = true)
+  public void setBackgroundNavigation(RemaplyNavigationHostView view, boolean background) {
+    // Read when navigation starts, after this update's props.
+    view.setBackgroundNavigation(background);
+  }
+
   @Override
   protected void onAfterUpdateTransaction(@NonNull RemaplyNavigationHostView view) {
     super.onAfterUpdateTransaction(view);
