@@ -96,11 +96,17 @@ describe("StepPreview", () => {
     const data: unknown[] = [];
     const layers: string[] = [];
     const sources = new Set<string>();
+    /** Visibility set on the style's navigation layers (3D buildings), by layer id. */
+    const visibility = new Map<string, string>();
+    const handlers = new Map<string, () => void>();
     return {
+      visibility,
+      /** Fire a style change, as setStyle() does. */
+      reloadStyle: () => handlers.get("style.load")?.(),
       moves,
       data,
       layers,
-      on() {},
+      on: (event: string, handler: () => void) => handlers.set(event, handler),
       off() {},
       isStyleLoaded: () => true,
       getContainer: () => ({}),
@@ -118,6 +124,8 @@ describe("StepPreview", () => {
       flyTo: (options: Record<string, unknown>) => moves.push({ kind: "fly", options }),
       easeTo: (options: Record<string, unknown>) => moves.push({ kind: "ease", options }),
       cameraForBounds: () => ({ zoom: 10 }),
+      getStyle: () => ({ layers: [{ id: "buildings" }, { id: "buildings-app-navigation" }, { id: "road" }] }),
+      setLayoutProperty: (id: string, _property: string, value: string) => visibility.set(id, value),
     };
   }
 
@@ -170,5 +178,28 @@ describe("StepPreview", () => {
     expect(preview.start({ geometry: { type: "LineString", coordinates: line }, legs: [] })).toBe(false);
     expect(preview.active).toBe(false);
     expect(map.moves).toEqual([]);
+  });
+
+  it("shows the buildings in 3D while previewing, also after a style change, and flat again on exit", () => {
+    const map = fakeMap();
+    const preview = new StepPreview(map as never, { panel: false, keyboard: false });
+    preview.start(simple);
+    expect(Object.fromEntries(map.visibility)).toEqual({ buildings: "none", "buildings-app-navigation": "visible" });
+    map.visibility.clear();
+    map.reloadStyle();
+    expect(map.visibility.get("buildings-app-navigation")).toBe("visible");
+    preview.exit();
+    expect(Object.fromEntries(map.visibility)).toEqual({ buildings: "visible", "buildings-app-navigation": "none" });
+    map.visibility.clear();
+    map.reloadStyle(); // not previewing: left alone
+    expect(map.visibility.size).toBe(0);
+  });
+
+  it("keeps the buildings flat with buildings3D off", () => {
+    const map = fakeMap();
+    const preview = new StepPreview(map as never, { panel: false, keyboard: false, buildings3D: false });
+    preview.start(simple);
+    preview.exit();
+    expect(map.visibility.size).toBe(0);
   });
 });

@@ -158,7 +158,7 @@ as a list, or step through them on the map (below).
 
 Step through a route's turns before setting off, as the Preview in the apps' route planner: each
 step flies the camera to that turn, zoomed in (16.5), tilted (45°) and facing the way you will
-travel, and marks it on the route. A panel at the bottom of the map shows the turn's icon, its
+travel, with the buildings in 3D, and marks it on the route. A panel at the bottom of the map shows the turn's icon, its
 instruction ("Turn right onto Milverton Road", "for 400 m"), progress (`3 / 12`), **Back**,
 **Next** (**Arrived** on the last step) and **Exit preview**, which puts the camera back where it
 was. The Left and Right arrow keys go back and forward; Escape exits.
@@ -184,6 +184,7 @@ Options, as `new RemaplyMap({ stepPreview: { ... } })` or on your own MapLibre m
 | `theme` | `"light"`, `"dark"` or `"auto"` (the system setting). Default `"auto"` |
 | `onChange` | `(state) => ...` on every step shown, and `null` when the preview ends |
 | `keyboard` | Arrow keys and Escape. Default `true` |
+| `buildings3D` | Buildings in 3D while previewing, flat again on exit. Default `true` |
 | `zoom`, `pitch` | The close-in camera on a turn. Default 16.5 and 45 |
 | `padding` | Space kept clear of the turn, in pixels. Default: room for the panel |
 
@@ -191,6 +192,13 @@ For your own panel, `previewSteps(route)` gives the steps (`instruction`, `dista
 `location`, `bearing`) and `maneuverIconSvg(maneuver)` the icon the built-in panel draws.
 
 This is a preview: it does not follow your location, speak, or re-route.
+
+The 3D buildings are the style's navigation mode, as in the Android and iOS apps while driving:
+each building raised to its height (`height_m`, else 3 m a floor, else 6 m; based `min_floors`
+up), in the map's building colour at 85% opacity, under the labels, and buildings and their numbers
+one zoom level earlier. They need the Remaply style from `loadStyle()` (as `RemaplyMap` and your own
+MapLibre map with `loadStyle()` use). `setNavigationMode(maplibreMap, on)` switches it yourself;
+`configure({ navigationBuildings3D: false })` keeps buildings flat in it everywhere.
 
 ### Your own MapLibre map
 
