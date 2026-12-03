@@ -62,7 +62,8 @@ export {
   type TravelProfile,
   type Maneuver,
 } from "./directions.js";
-export { loadStyle, MapStyleError, REMAPLY_SOURCE } from "./style.js";
+export { loadStyle, MapStyleError, REMAPLY_SOURCE, NAVIGATION_LAYER_SUFFIX, BUILDING_3D_COLOR, BUILDING_3D_OPACITY } from "./style.js";
+export { setNavigationMode, navigationVisibleLayers } from "./navigation.js";
 export { RoutePreview, routePreviewGeoJson, ROUTE_COLORS, ROUTE_PREVIEW_LAYERS, type RoutePreviewData } from "./routePreview.js";
 export {
   StepPreview,

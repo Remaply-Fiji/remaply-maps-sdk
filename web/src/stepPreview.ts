@@ -4,6 +4,7 @@
 import type { GeoJSONSource, LngLatBoundsLike, Map as MaplibreMap, PaddingOptions } from "maplibre-gl";
 import { formatDistance, maneuverOf, routePoints, type Maneuver, type Route, type RouteStep } from "./directions.js";
 import { boundsOf, distanceM, type LatLon, unwrapLongitudes } from "./geo.js";
+import { setNavigationMode } from "./navigation.js";
 import { ROUTE_COLORS, ROUTE_PREVIEW_LAYERS } from "./routePreview.js";
 import { StepPreviewPanel, type StepPreviewTheme } from "./stepPreviewPanel.js";
 
@@ -143,6 +144,13 @@ export interface StepPreviewOptions {
   theme?: StepPreviewTheme;
   /** Left and Right arrow keys go back and forward, Escape exits. Default true. */
   keyboard?: boolean;
+  /**
+   * Buildings in 3D, raised to their height, while previewing, as the apps under a tilted camera
+   * (the style's navigation mode, see `setNavigationMode`). Back to flat on exit. Needs the map to
+   * show the Remaply style from `loadStyle`; on another style the buildings stay as they are.
+   * Default true.
+   */
+  buildings3D?: boolean;
   /** Called on every step shown, and with null when the preview ends. */
   onChange?: (state: StepPreviewState | null) => void;
 }
@@ -155,8 +163,8 @@ const NO_STEP: GeoJSON.FeatureCollection = { type: "FeatureCollection", features
 
 /**
  * Step through a route's turns before setting off, as the apps' route planner Preview does: each
- * Next or Back moves the camera to that turn, tilted and facing the way you will travel, marks the
- * turn on the route, and shows it in a panel. This is a preview only: it does not follow your
+ * Next or Back moves the camera to that turn, tilted and facing the way you will travel, with the
+ * buildings in 3D, marks the turn on the route, and shows it in a panel. This is a preview only: it does not follow your
  * location, speak, or re-route.
  *
  * ```ts
@@ -175,8 +183,14 @@ export class StepPreview {
   private saved: { center: [number, number]; zoom: number; bearing: number; pitch: number } | null = null;
   private panel: StepPreviewPanel | null = null;
   private listening = false;
+  /** Navigation mode (3D buildings) was turned on by this preview, so exit turns it off. */
+  private buildingsRaised = false;
   private readonly options: StepPreviewOptions;
-  private readonly onStyleLoad = () => this.addLayer();
+  private readonly onStyleLoad = () => {
+    this.addLayer();
+    // A new style starts with its navigation layers hidden: raise the buildings again.
+    if (this.buildingsRaised) setNavigationMode(this.map, true);
+  };
   private readonly onKey = (e: KeyboardEvent) => this.handleKey(e);
 
   constructor(
@@ -211,6 +225,7 @@ export class StepPreview {
     if (!this.saved) {
       const c = this.map.getCenter();
       this.saved = { center: [c.lng, c.lat], zoom: this.map.getZoom(), bearing: this.map.getBearing(), pitch: this.map.getPitch() };
+      if (this.options.buildings3D ?? true) this.buildingsRaised = setNavigationMode(this.map, true);
       if ((this.options.keyboard ?? true) && typeof document !== "undefined") {
         document.addEventListener("keydown", this.onKey);
         this.listening = true;
@@ -262,6 +277,8 @@ export class StepPreview {
     this.listening = false;
     this.panel?.remove();
     this.panel = null;
+    if (this.buildingsRaised) setNavigationMode(this.map, false);
+    this.buildingsRaised = false;
     this.setData(NO_STEP);
     this.map.easeTo({ ...saved, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 800 });
     this.options.onChange?.(null);

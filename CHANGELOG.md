@@ -6,6 +6,20 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [web-0.4.0] - 2026-12-03
+
+### Added
+
+- Web: **3D buildings in the turn-by-turn preview** (MAP-523). While
+  `StepPreview` / `RemaplyMap.previewSteps()` steps through a route, buildings stand up to their
+  height under the tilted camera, as in the Android and iOS apps while driving; flat again on exit.
+  `buildings3D: false` keeps the preview flat.
+- Web: `loadStyle()` adds the style's hidden navigation layers, as the mobile style loader: buildings
+  in 3D (`fill-extrusion` from `height_m`, `num_floors`, `min_floors`; the style's building colour at
+  85% opacity, under the labels), and buildings and building numbers one zoom level earlier.
+  `setNavigationMode(map, on)` switches them; `configure({ navigationBuildings3D: false })` keeps
+  buildings flat in it.
+
 ## [web-0.3.0] - 2026-12-03
 
 ### Added
