@@ -6,9 +6,11 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [web-0.4.0] - 2026-12-03
+
 ### Added
 
-- Web (`@remaply/maps` 0.4.0): **3D buildings in the turn-by-turn preview** (MAP-523). While
+- Web: **3D buildings in the turn-by-turn preview** (MAP-523). While
   `StepPreview` / `RemaplyMap.previewSteps()` steps through a route, buildings stand up to their
   height under the tilted camera, as in the Android and iOS apps while driving; flat again on exit.
   `buildings3D: false` keeps the preview flat.
