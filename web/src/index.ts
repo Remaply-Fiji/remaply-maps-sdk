@@ -65,6 +65,19 @@ export {
 export { loadStyle, MapStyleError, REMAPLY_SOURCE } from "./style.js";
 export { RoutePreview, routePreviewGeoJson, ROUTE_COLORS, ROUTE_PREVIEW_LAYERS, type RoutePreviewData } from "./routePreview.js";
 export {
+  StepPreview,
+  previewSteps,
+  bearingAlong,
+  bearingBetween,
+  STEP_PREVIEW_ZOOM,
+  STEP_PREVIEW_PITCH,
+  STEP_PREVIEW_LAYER,
+  type PreviewStep,
+  type StepPreviewState,
+  type StepPreviewOptions,
+} from "./stepPreview.js";
+export { maneuverIconSvg, STEP_PREVIEW_COLORS, type StepPreviewTheme } from "./stepPreviewPanel.js";
+export {
   RemaplyMap,
   transformRequest,
   mapErrorMessage,

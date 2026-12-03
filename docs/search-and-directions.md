@@ -77,6 +77,14 @@ icon), `distanceM`, `durationS`, `roadNames` and `location`.
 Instructions are in English. `Format.duration(seconds)` and `Format.distance(meters)` give
 "1 h 2 min" and "1.2 km".
 
+### Turn-by-turn preview (web)
+
+On the web, `map.previewSteps(route)` (or `StepPreview` on your own MapLibre map) steps through a
+route's turns before setting off, as the Preview in the apps' route planner: the camera goes to
+each turn, tilted and facing the way you will travel, with a panel for Back, Next and Exit
+preview. It is a preview, not navigation. See "Turn-by-turn preview" in
+[the web README](../web/README.md#turn-by-turn-preview).
+
 ### A directions panel
 
 `DirectionsController` holds the state of a directions panel: start, stops and destination, the
