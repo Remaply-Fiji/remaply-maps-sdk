@@ -1,6 +1,6 @@
 {
   "name": "@remaply/maps",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Remaply Maps for the web: the Remaply map on MapLibre GL JS, markers, routes, place search and directions.",
   "license": "Apache-2.0",
   "author": "Remaply",

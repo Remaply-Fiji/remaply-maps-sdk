@@ -6,6 +6,23 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [web-0.3.0] - 2026-12-03
+
+### Added
+
+- Web: **turn-by-turn preview** (MAP-522). Step through a route's turns before setting off, as the
+  Preview in the Android and iOS route planner. `RemaplyMap.previewSteps(route)`, or `StepPreview`
+  on any MapLibre map, flies the camera to each turn (zoom 16.5, tilted 45°, facing the direction
+  of travel), marks the turn on the route, and shows a panel with the turn's icon, instruction,
+  length ("for 400 m"), progress (`n / total`), Back, Next (Arrived on the last step) and Exit
+  preview, which returns the camera to where it was. Arrow keys and Escape work too. Light, dark
+  or the system's theme. A ferry crossing is framed whole, flat and north up. `panel: false` and
+  `onChange` for apps that draw their own panel.
+- Web: `previewSteps()`, `bearingAlong()`, `bearingBetween()`, `maneuverIconSvg()`,
+  `STEP_PREVIEW_ZOOM`, `STEP_PREVIEW_PITCH`, `STEP_PREVIEW_COLORS`.
+
+It is a preview only: no location tracking, voice or re-routing on the web.
+
 ## [0.5.0] - 2026-12-02
 
 ### Added

@@ -17,6 +17,7 @@ import {
   searchErrorMessage,
   type LatLon,
   type Place,
+  type Route,
 } from "@remaply/maps";
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -29,11 +30,22 @@ configure({
 const input = document.querySelector<HTMLInputElement>("#q")!;
 const list = document.querySelector<HTMLUListElement>("#results")!;
 const status = document.querySelector<HTMLDivElement>("#status")!;
+const previewButton = document.querySelector<HTMLButtonElement>("#preview")!;
 
 const map = new RemaplyMap({
   container: "map",
   showUserLocation: true,
-  onMapClick: (location) => void directionsTo({ id: "pin", name: "Dropped pin", location } as Place),
+  onMapClick: (location) => {
+    if (!map.stepPreview.active) void directionsTo({ id: "pin", name: "Dropped pin", location } as Place);
+  },
+  // The search panel steps aside while the turns are previewed.
+  stepPreview: { onChange: (state) => document.body.classList.toggle("previewing", state !== null) },
+});
+
+/** The route shown, to step through its turns. */
+let shown: Route | undefined;
+previewButton.addEventListener("click", () => {
+  if (shown) map.previewSteps(shown);
 });
 
 // Search as you type: debounced, and each new search cancels the one before.
@@ -88,11 +100,16 @@ async function directionsTo(place: Place) {
     { id: place.id, location: place.location, label: place.name, active: true },
   ]);
   status.textContent = "Finding a route…";
+  map.stepPreview.exit();
+  shown = undefined;
+  previewButton.hidden = true;
   try {
     const routes = await route([from, place.location], { profile: "car", alternatives: 1 });
     map.setRoutes(routes.map((r, i) => ({ id: `route-${i}`, points: routePoints(r), active: i === 0 })));
     map.fitBounds();
     const best = routes[0];
+    shown = best;
+    previewButton.hidden = !best?.legs.some((leg) => leg.steps.length > 0);
     if (best) {
       const via = mainRoad(best);
       status.textContent = `${formatDuration(best.duration_s)} · ${formatDistance(best.distance_m)}${via ? ` · via ${via}` : ""}`;

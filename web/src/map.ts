@@ -21,6 +21,8 @@ import { boundsOf, type Bounds, type LatLon, unwrapLongitudes } from "./geo.js";
 import { isSecretKey } from "./security.js";
 import { MapStyleError, firstFont, loadStyle } from "./style.js";
 import { RoutePreview, type MapRoute, type RouteEnd } from "./routePreview.js";
+import { StepPreview, type StepPreviewOptions } from "./stepPreview.js";
+import type { Route } from "./directions.js";
 
 /** Where the map opens before anything else is known: Suva, Fiji, at the zoom buildings show from. */
 export const DEFAULT_CENTER: LatLon = { lat: -18.1416, lon: 178.4419 };
@@ -69,6 +71,8 @@ export interface RemaplyMapOptions {
    * the attribution are the SDK's: the data licences require the attribution to stay visible.
    */
   mapOptions?: Omit<Partial<MapOptions>, "container" | "style" | "attributionControl" | "center" | "zoom">;
+  /** How `previewSteps()` steps through a route: its panel, camera and `onChange`. */
+  stepPreview?: StepPreviewOptions;
 }
 
 const MARKER_SOURCE = "remaply-sdk-markers";
@@ -159,6 +163,11 @@ export class RemaplyMap {
   private removed = false;
   private readonly preview: RoutePreview;
   private ends: { from: RouteEnd | null; to: RouteEnd | null } = { from: null, to: null };
+  /**
+   * Stepping through a route's turns, as the apps' route planner Preview: `next()`, `back()`,
+   * `goTo()`, `exit()`, `state`. Start it with `previewSteps(route)`.
+   */
+  readonly stepPreview: StepPreview;
 
   constructor(options: RemaplyMapOptions) {
     this.options = options;
@@ -206,6 +215,7 @@ export class RemaplyMap {
     // routes first (under the labels), then the markers, with the route's ends kept on top.
     this.preview = new RoutePreview(this.maplibre);
     this.preview.set({ routes: this.routes });
+    this.stepPreview = new StepPreview(this.maplibre, options.stepPreview);
     this.maplibre.on("style.load", () => this.addOverlays());
     this.maplibre.on("click", (e) => this.handleClick(e));
     this.maplibre.on("mousemove", (e) => {
@@ -264,6 +274,16 @@ export class RemaplyMap {
     this.preview.set({ routes: this.routes, ...this.ends });
   }
 
+  /**
+   * Step through [route]'s turns (from `route()`), starting at step [at]: the camera goes to each
+   * turn, tilted and facing the way you will travel, with a panel to go Back, Next or exit. A
+   * preview only, not navigation. False for a route without steps. Draw the route itself with
+   * `setRoutes()`.
+   */
+  previewSteps(route: Pick<Route, "geometry" | "legs">, at = 0): boolean {
+    return this.stepPreview.start(route, at);
+  }
+
   /** Fly to a point, at `zoom` or the current zoom. */
   flyTo(location: LatLon, zoom?: number): void {
     this.maplibre.flyTo({ center: [location.lon, location.lat], zoom: zoom ?? this.maplibre.getZoom(), duration: 800 });
@@ -291,6 +311,7 @@ export class RemaplyMap {
   /** Remove the map and free its WebGL context. */
   remove(): void {
     this.removed = true;
+    this.stepPreview.remove();
     this.loadController?.abort();
     this.errorBox?.remove();
     this.maplibre.remove();

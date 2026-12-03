@@ -19,6 +19,10 @@
       .panel small { display: block; color: #5f6368; }
       .status { padding: 8px 12px; color: #5f6368; border-top: 1px solid #eee; }
       .status:empty { display: none; }
+      .preview { display: block; width: calc(100% - 24px); margin: 0 12px 12px; padding: 10px; border: 0; border-radius: 8px;
+        background: #1c8b67; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+      .preview[hidden] { display: none; }
+      body.previewing .panel { display: none; }
     </style>
   </head>
   <body>
@@ -27,6 +31,7 @@
       <input id="q" type="search" placeholder="Search places and addresses" autocomplete="off" aria-label="Search" />
       <ul id="results"></ul>
       <div id="status" class="status" role="status"></div>
+      <button id="preview" class="preview" type="button" hidden>Preview turns</button>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

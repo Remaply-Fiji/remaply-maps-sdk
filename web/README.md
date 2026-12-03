@@ -27,9 +27,11 @@ map.fitBounds();
 | **Map** | `RemaplyMap`: the Remaply style and vector tiles (roads, buildings, building numbers, places) with markers, routes, zoom and location buttons, camera control. Or `loadStyle()` + `transformRequest` for your own MapLibre map |
 | **Search** | `search()`: places and addresses as you type, biased to a point. `nearby()`: places around a point, by category |
 | **Directions** | `route()`: routes for car, motorcycle, walking, cycling and truck, with alternatives, stops and turn-by-turn steps |
+| **Turn-by-turn preview** | `previewSteps()` / `StepPreview`: step through a route's turns before setting off, with Back, Next and Exit preview, as in the apps' route planner |
 | **API key** | `configure()`: one publishable key; it goes only to the Remaply API, never to other hosts |
 
-Turn-by-turn navigation is in the Android and iOS SDKs only.
+Live turn-by-turn navigation (following your location, voice, re-routing) is in the Android and
+iOS SDKs only. The web previews the turns.
 
 ## Install
 
@@ -150,7 +152,45 @@ preview.fit();
 ```
 
 Show a route's turn-by-turn steps from `route()` (`legs[].steps[].instruction`, `maneuverOf(type)`)
-as a list. Live guidance while driving is in the Android and iOS SDKs.
+as a list, or step through them on the map (below).
+
+### Turn-by-turn preview
+
+Step through a route's turns before setting off, as the Preview in the apps' route planner: each
+step flies the camera to that turn, zoomed in (16.5), tilted (45°) and facing the way you will
+travel, and marks it on the route. A panel at the bottom of the map shows the turn's icon, its
+instruction ("Turn right onto Milverton Road", "for 400 m"), progress (`3 / 12`), **Back**,
+**Next** (**Arrived** on the last step) and **Exit preview**, which puts the camera back where it
+was. The Left and Right arrow keys go back and forward; Escape exits.
+
+```ts
+const [best] = await route([from, to]);
+map.setRoutes([{ id: "best", points: routePoints(best), active: true }]);
+map.previewSteps(best);         // false for a route without steps
+
+map.stepPreview.next();         // or back(), goTo(4), exit()
+map.stepPreview.state;          // { index, count, step, isFirst, isLast }, null when not previewing
+```
+
+A ferry crossing is framed whole, flat and north up, rather than zoomed in on its start. On a
+route with stops, the departure from each stop is left out: the arrival there shows it.
+
+Options, as `new RemaplyMap({ stepPreview: { ... } })` or on your own MapLibre map with
+`new StepPreview(maplibreMap, { ... })` and `start(route)`:
+
+| | |
+|---|---|
+| `panel` | The built-in panel. Default `true`; `false` to draw your own from `onChange` |
+| `theme` | `"light"`, `"dark"` or `"auto"` (the system setting). Default `"auto"` |
+| `onChange` | `(state) => ...` on every step shown, and `null` when the preview ends |
+| `keyboard` | Arrow keys and Escape. Default `true` |
+| `zoom`, `pitch` | The close-in camera on a turn. Default 16.5 and 45 |
+| `padding` | Space kept clear of the turn, in pixels. Default: room for the panel |
+
+For your own panel, `previewSteps(route)` gives the steps (`instruction`, `distance`, `maneuver`,
+`location`, `bearing`) and `maneuverIconSvg(maneuver)` the icon the built-in panel draws.
+
+This is a preview: it does not follow your location, speak, or re-route.
 
 ### Your own MapLibre map
 
