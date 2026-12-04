@@ -9,7 +9,7 @@ kotlinx-coroutines = "1.8.1"
 kotlinx-serialization = "1.7.3"
 ktor = "3.0.3"
 # MapLibre Native for Android. Its HTTP client is OkHttp 4.12, the same one Ktor uses.
-maplibre-android = "13.0.2"
+maplibre-android = "13.8.0"
 okhttp = "4.12.0"
 compose-bom = "2026.02.01"
 # The last version: material icons are no longer in the Compose BOM.
