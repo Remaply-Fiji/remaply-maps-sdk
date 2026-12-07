@@ -101,6 +101,8 @@ import org.maplibre.geojson.Point
  *   and the attribution moved clear of a speed badge at the bottom left.
  * @param contentPadding space covered by your own panels: fitted areas and the follow camera keep
  *   clear of it.
+ * @param areaOutlineId the id of an area to outline, such as a province or island the user picked
+ *   ([com.remaply.maps.search.Place.isArea]). Null: none. An area known only by a point draws nothing.
  * @param onCameraIdle called when the camera stops moving, also once after the map has loaded.
  * @param onUserGesture the user moved the map by hand, e.g. to leave a follow camera.
  */
@@ -116,6 +118,7 @@ fun RemaplyMap(
     follow: Boolean = false,
     navigating: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(),
+    areaOutlineId: String? = null,
     onMapClick: ((LatLon) -> Unit)? = null,
     onMapLongClick: ((LatLon) -> Unit)? = null,
     onMarkerClick: ((String) -> Unit)? = null,
@@ -137,6 +140,7 @@ fun RemaplyMap(
             follow = follow,
             navigating = navigating,
             contentPadding = contentPadding,
+            areaOutlineId = areaOutlineId,
             onMapClick = onMapClick,
             onMapLongClick = onMapLongClick,
             onMarkerClick = onMarkerClick,
@@ -185,6 +189,7 @@ internal fun RemaplyMapView(
     follow: Boolean = false,
     navigating: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(),
+    areaOutlineId: String? = null,
     onMapClick: ((LatLon) -> Unit)? = null,
     onMapLongClick: ((LatLon) -> Unit)? = null,
     onMarkerClick: ((String) -> Unit)? = null,
@@ -240,6 +245,7 @@ internal fun RemaplyMapView(
     val style = renderer.style
     LaunchedEffect(style, markers) { if (style != null) renderer.setMarkers(markers) }
     LaunchedEffect(style, routes) { if (style != null) renderer.setRoutes(routes) }
+    LaunchedEffect(style, areaOutlineId) { style?.setAreaOutline(areaOutlineId) }
     LaunchedEffect(style, puck) { if (style != null) renderer.setPuck(puck) }
     LaunchedEffect(style, navigating) { if (style != null) renderer.setNavigating(navigating, padding) }
     LaunchedEffect(style, padding.toList()) { if (style != null) renderer.setOrnamentPadding(padding) }

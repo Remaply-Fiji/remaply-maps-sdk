@@ -10,7 +10,7 @@ screen are the same Compose and SwiftUI views native apps get. On Android it bri
 (`RemaplyCore.xcframework`) from the GitHub release. Nothing else to add to Gradle or the Podfile.
 
 You need a **publishable** API key (`rmp_pk_...`) from Remaply Console with the `tiles`, `styles`,
-`search`, `geocode` and `routing` scopes. See [API key](api-key.md).
+`search`, `autocomplete`, `geocode` and `routing` scopes. See [API key](api-key.md).
 
 ## Expo
 

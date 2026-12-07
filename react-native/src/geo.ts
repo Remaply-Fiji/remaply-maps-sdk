@@ -1,7 +1,7 @@
 // Copyright 2026 Remaply
 // SPDX-License-Identifier: Apache-2.0
 
-import type { Bounds, LatLon } from './types';
+import type { AreaOutline, Bounds, LatLon } from './types';
 
 const EARTH_RADIUS_M = 6_371_000;
 const RAD = Math.PI / 180;
@@ -47,4 +47,27 @@ export function boundsOf(lines: ReadonlyArray<readonly LatLon[]>): Bounds | null
     north = Math.max(north, p.lat);
   }
   return [west, south, east, north];
+}
+
+/**
+ * Box around an area's outline, in one piece across the antimeridian, for
+ * `RemaplyMapViewHandle.fitBounds`. Null when it is empty.
+ */
+export function outlineBounds(outline: Pick<AreaOutline, 'geometry'>): Bounds | null {
+  const { geometry } = outline;
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+  const rings = polygons
+    .map((polygon) => unwrapLongitudes((polygon[0] ?? []).map(([lon, lat]) => ({ lat, lon }))))
+    .filter((ring) => ring.length > 0);
+  const middles = rings.map((ring) => {
+    const [west, , east] = boundsOf([ring])!;
+    return (west + east) / 2;
+  });
+  // Parts on both sides of 180°: the ones west of 0° move east by 360°.
+  const split = middles.some((lon) => lon > 90) && middles.some((lon) => lon < -90);
+  return boundsOf(
+    rings.map((ring, i) =>
+      split && middles[i]! < 0 ? ring.map((p) => ({ lat: p.lat, lon: p.lon + 360 })) : ring
+    )
+  );
 }

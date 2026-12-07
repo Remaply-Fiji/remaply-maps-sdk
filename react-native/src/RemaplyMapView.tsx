@@ -21,6 +21,12 @@ export interface RemaplyMapViewProps {
   /** Lines to draw, such as routes (`routePoints(route)`). The `active` one is drawn blue. */
   routes?: readonly MapRoute[];
   /**
+   * The `id` of an area to outline, such as a province or island the user picked (`isArea(place)`).
+   * An area known only by a point draws nothing. Fit it on screen with `areaOutline()` and
+   * `outlineBounds()`.
+   */
+  areaOutlineId?: string | null;
+  /**
    * Draw the device's position as a blue dot when the app has location permission. The map does
    * not ask for it: call `requestLocationPermission()` first.
    */
@@ -68,6 +74,7 @@ export const RemaplyMapView = forwardRef<RemaplyMapViewHandle, RemaplyMapViewPro
       initialCamera,
       markers,
       routes,
+      areaOutlineId,
       showsUserLocation = false,
       contentInset,
       onPress,
@@ -117,6 +124,7 @@ export const RemaplyMapView = forwardRef<RemaplyMapViewHandle, RemaplyMapViewPro
         style={style}
         markersJson={markersJson}
         routesJson={routesJson}
+        areaOutlineId={areaOutlineId ?? ''}
         showsUserLocation={showsUserLocation}
         initialLat={initial?.center.lat ?? 0}
         initialLon={initial?.center.lon ?? 0}

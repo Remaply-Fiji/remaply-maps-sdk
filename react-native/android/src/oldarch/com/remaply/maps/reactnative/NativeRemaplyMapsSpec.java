@@ -26,6 +26,12 @@ public abstract class NativeRemaplyMapsSpec extends ReactContextBaseJavaModule {
 
   public abstract void nearby(String requestJson, Promise promise);
 
+  public abstract void autocomplete(String requestJson, Promise promise);
+
+  public abstract void categories(Promise promise);
+
+  public abstract void areaOutline(String areaId, Promise promise);
+
   public abstract void route(String requestJson, Promise promise);
 
   public abstract void requestLocationPermission(Promise promise);

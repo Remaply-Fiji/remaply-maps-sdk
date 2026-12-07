@@ -16,7 +16,7 @@ export const ADDRESS_NUMBER_MIN_ZOOM = 15;
 export interface RemaplyOptions {
   /**
    * A publishable key (`rmp_pk_...`) from Remaply Console with the `styles`, `tiles`, `search`,
-   * `geocode` and `routing` scopes. Restrict it to your website's origins in Remaply Console: it
+   * `autocomplete`, `geocode` and `routing` scopes. Restrict it to your website's origins in Remaply Console: it
    * ships in your page. A secret key (`rmp_sk_...`) is refused.
    */
   apiKey: string;

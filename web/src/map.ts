@@ -14,6 +14,7 @@ import type {
   ResourceType,
   StyleSpecification,
 } from "maplibre-gl";
+import { setAreaOutline } from "./areas.js";
 import { isApiUrl, withKeyParam } from "./client.js";
 import { currentSettings, isConfigured } from "./config.js";
 import { RemaplyApiError, apiKeyErrorMessage, isCancelled } from "./errors.js";
@@ -57,6 +58,8 @@ export interface RemaplyMapOptions {
   showZoomControls?: boolean;
   markers?: readonly MapMarker[];
   routes?: readonly MapRoute[];
+  /** The id of an area to outline; see `setAreaOutline()`. */
+  areaOutlineId?: string | null;
   /** A marker was clicked. */
   onMarkerClick?: (marker: MapMarker) => void;
   /** The map was clicked somewhere other than a marker. */
@@ -153,6 +156,7 @@ export class RemaplyMap {
 
   private markers: readonly MapMarker[];
   private routes: readonly MapRoute[];
+  private areaOutlineId: string | null;
   private readonly options: RemaplyMapOptions;
   private readonly container: HTMLElement;
   private errorBox: HTMLElement | null = null;
@@ -173,6 +177,7 @@ export class RemaplyMap {
     this.options = options;
     this.markers = options.markers ?? [];
     this.routes = options.routes ?? [];
+    this.areaOutlineId = options.areaOutlineId ?? null;
     const center = options.center ?? DEFAULT_CENTER;
     this.maplibre = new MaplibreMapClass({
       ...options.mapOptions,
@@ -268,6 +273,22 @@ export class RemaplyMap {
     this.preview.set({ routes, ...this.ends });
   }
 
+  /**
+   * Outline an area, such as a province or island the user picked (`isArea(place)`), by its `id`;
+   * null removes the outline. An area known only by a point draws nothing. To fit it on screen:
+   *
+   * ```ts
+   * map.setAreaOutline(place.id);
+   * const outline = await areaOutline(place.id);
+   * const bounds = outline && outlineBounds(outline);
+   * if (bounds) map.fitBounds(bounds);
+   * ```
+   */
+  setAreaOutline(areaId: string | null): void {
+    this.areaOutlineId = areaId;
+    setAreaOutline(this.maplibre, areaId);
+  }
+
   /** The route's start and destination, labelled "From: …" and "To: …" (null removes one). */
   setRouteEnds(from: RouteEnd | null, to: RouteEnd | null): void {
     this.ends = { from, to };
@@ -320,6 +341,7 @@ export class RemaplyMap {
   private addOverlays(): void {
     const map = this.maplibre;
     if (map.getSource(MARKER_SOURCE)) return;
+    if (this.areaOutlineId) setAreaOutline(map, this.areaOutlineId);
     ensurePinImages(map);
     map.addSource(MARKER_SOURCE, { type: "geojson", data: markersGeoJson(this.markers) });
     const isRing: FilterSpecification = ["in", ["get", "variant"], ["literal", ["origin", "stop"]]];

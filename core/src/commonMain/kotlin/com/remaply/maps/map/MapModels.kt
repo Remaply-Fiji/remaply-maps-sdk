@@ -84,6 +84,23 @@ object MapGeometry {
         }
     }
 
+    /**
+     * The polygons of one area (each a list of rings) in one piece where it crosses the antimeridian.
+     * The API splits an island such as Taveuni at 180°, into parts at 179.x and at -179.x: when
+     * there are parts on both sides, the ones west of 0° move east by 360°.
+     */
+    fun unwrapPolygons(polygons: List<List<List<LatLon>>>): List<List<List<LatLon>>> {
+        val unwrapped = polygons.map { rings -> rings.map(::unwrapLongitudes) }
+        val middles = unwrapped.map { rings ->
+            val outer = rings.firstOrNull().orEmpty()
+            if (outer.isEmpty()) 0.0 else (outer.minOf { it.lon } + outer.maxOf { it.lon }) / 2
+        }
+        if (middles.none { it > 90 } || middles.none { it < -90 }) return unwrapped
+        return unwrapped.mapIndexed { index, rings ->
+            if (middles[index] >= 0) rings else rings.map { ring -> ring.map { it.copy(lon = it.lon + 360) } }
+        }
+    }
+
     /** Box around every line, narrow across the antimeridian. Null when there are no points. */
     fun boundsOf(lines: List<List<LatLon>>): MapBounds? {
         val points = lines.flatMap { unwrapLongitudes(it) }

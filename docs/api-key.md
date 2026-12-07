@@ -15,8 +15,9 @@ The key needs these scopes, set in Remaply Console:
 |---|---|
 | `styles` | The map style |
 | `tiles` | Map tiles and icons |
-| `search` | Text search |
-| `geocode` | Nearby search |
+| `search` | Text search, categories and area outlines |
+| `autocomplete` | Suggestions while the user types |
+| `geocode` | Nearby search, also in an area |
 | `routing` | Directions and navigation |
 
 ## Where the SDK finds the key

@@ -72,8 +72,9 @@ key (`rmp_pk_...`) from Remaply Console with the scopes you use:
 |---|---|
 | `styles` | The map style |
 | `tiles` | Map tiles and icons |
-| `search` | `search()` |
-| `geocode` | `nearby()` |
+| `search` | `search()`, `categories()`, `areaOutline()` |
+| `autocomplete` | `autocomplete()` |
+| `geocode` | `nearby()`, `nearbyInArea()` |
 | `routing` | `route()` |
 
 ```ts
@@ -130,6 +131,22 @@ the reason itself and `ready` rejects. `map.reloadStyle()` tries again.
 `map.maplibre` is the MapLibre map underneath, for anything else (layers, events, camera).
 `mapOptions` passes more MapLibre options (`maxZoom`, `hash`, `cooperativeGestures`...). The
 attribution control is always on: the data licences require it.
+
+### Area outlines
+
+When the user picks a province or an island, outline it and fit it on screen, as Remaply's web app:
+
+```ts
+if (isArea(place)) {
+  map.setAreaOutline(place.id);                  // drawn from the map's tiles; null removes it
+  const outline = await areaOutline(place.id);   // null for most towns: known only by a point
+  const bounds = outline && outlineBounds(outline);
+  if (bounds) map.fitBounds(bounds);
+  else map.flyTo(place.location, 10);
+}
+```
+
+On your own MapLibre map with `loadStyle()`, call `setAreaOutline(maplibreMap, areaId)`.
 
 ### Route preview
 
@@ -237,6 +254,29 @@ formatAddress(places[0]);       // "12 Victoria Parade, Suva, Fiji"
 formatCategory("fast_food");    // "Fast food"
 NEARBY_CATEGORIES;              // the categories the Remaply apps offer
 ```
+
+`search()` also takes `area`, `categories`, `radiusM` (with `near`) and `country`. `nearby()` takes a
+radius of up to 150 km and up to 50 results.
+
+### Suggestions
+
+Categories and places while the user types. Wait until typing pauses (about 250 ms) and abort the
+request before.
+
+```ts
+const suggestions = await autocomplete("pharmacy in lab", { near: map.getCenter(), signal });
+
+splitHighlight(suggestions[0]); // [{ text: "Pharmacy", match: true }, ...]: show matches in bold
+
+// When one is picked:
+if (s.place) show(s.place);
+else if (s.category && s.area) await nearbyInArea(s.area, { categories: [s.category] }); // "Pharmacy in Labasa"
+else if (s.category) await nearby(map.getCenter(), { categories: [s.category], radiusM: 20_000 });
+```
+
+`categories()` lists every category code with its name and number of places, and the other names
+`categories` takes (`fuel` for `fueling_station`). For errors, `searchErrorMessage(error, "autocomplete")`
+names the scope that is missing.
 
 ## Directions
 

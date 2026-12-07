@@ -25,8 +25,15 @@ Add `manifestPlaceholders["REMAPLY_API_KEY"] = ...` to `defaultConfig` in your a
 
 ## "The API key needs the styles and tiles scopes" / "has no search scope" / "no routing scope"
 
-Add the scope to the key in Remaply Console: `styles` and `tiles` for the map, `search` and `geocode`
-for search, `routing` for directions and navigation.
+Add the scope to the key in Remaply Console: `styles` and `tiles` for the map, `search`, `geocode`
+(nearby) and `autocomplete` (suggestions) for search, `routing` for directions and navigation.
+
+## An area has no outline, or the map does not fit it
+
+- Most towns and villages, also Suva, Nadi and Lautoka, are known only by a point: `areaOutline`
+  gives null and the map draws nothing. Show them as a pin.
+- The map draws the outline from its tiles, but the box to fit comes from the API
+  (`/v1/areas/{id}/outline`). An API without that endpoint also gives null.
 
 ## The map is empty or has no labels
 

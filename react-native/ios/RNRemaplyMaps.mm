@@ -58,6 +58,28 @@ RCT_EXPORT_METHOD(nearby : (NSString *)requestJson resolve : (RCTPromiseResolveB
       reject:^(NSString *code, NSString *message) { reject(code, message, nil); }];
 }
 
+RCT_EXPORT_METHOD(autocomplete : (NSString *)requestJson resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+{
+  [RNRemaplyMapsImpl autocomplete:requestJson
+      resolve:^(NSString *json) { resolve(json); }
+      reject:^(NSString *code, NSString *message) { reject(code, message, nil); }];
+}
+
+RCT_EXPORT_METHOD(categories : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
+{
+  [RNRemaplyMapsImpl categoriesWithResolve:^(NSString *json) { resolve(json); }
+      reject:^(NSString *code, NSString *message) { reject(code, message, nil); }];
+}
+
+RCT_EXPORT_METHOD(areaOutline : (NSString *)areaId resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+{
+  [RNRemaplyMapsImpl areaOutline:areaId
+      resolve:^(NSString *json) { resolve(json); }
+      reject:^(NSString *code, NSString *message) { reject(code, message, nil); }];
+}
+
 RCT_EXPORT_METHOD(route : (NSString *)requestJson resolve : (RCTPromiseResolveBlock)
                       resolve reject : (RCTPromiseRejectBlock)reject)
 {

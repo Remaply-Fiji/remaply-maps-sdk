@@ -33,6 +33,18 @@ export const BUILDING_3D_OPACITY = 0.85;
 const ADDRESS_SOURCE_LAYER = "addresses";
 const BUILDING_SOURCE_LAYER = "buildings";
 
+/**
+ * The layers that outline one area, as AreaOutlineLayers in the mobile SDK: a light fill and a dashed
+ * border, filtered to no area until `setAreaOutline()`.
+ */
+export const AREA_OUTLINE_LAYERS = {
+  fill: "remaply-sdk-area-outline-fill",
+  line: "remaply-sdk-area-outline-line",
+} as const;
+export const AREA_OUTLINE_COLOR = "#d93025";
+/** Tile layer of the boundaries of areas and islands, by the id search gives them. Map styles do not draw it. */
+const AREA_OUTLINE_SOURCE_LAYER = "area_outlines";
+
 /** Copy of the GET /v1/tiles/{tileset}.json contract (app/features/tiles/schemas.py in the API). */
 export interface TileJson {
   tiles: string[];
@@ -143,7 +155,7 @@ export function prepareStyle(styleText: string, tileJson: TileJson, options: Pre
       [BUILDING_SOURCE_LAYER]: options.buildingMinZoom,
       [ADDRESS_SOURCE_LAYER]: options.addressNumberMinZoom,
     });
-    updated.layers = withNavigationLayers(earlier, options.navigationBuildings3D ?? true);
+    updated.layers = withAreaOutlineLayers(withNavigationLayers(earlier, options.navigationBuildings3D ?? true));
   }
   return updated as unknown as StyleSpecification;
 }
@@ -209,6 +221,28 @@ function withNavigationLayers(layers: Json[], buildings3D: boolean): Json[] {
   let firstLabel = withCopies.findIndex((l) => isObject(l) && l.type === "symbol");
   if (firstLabel < 0) firstLabel = withCopies.length;
   return [...withCopies.slice(0, firstLabel), ...extrusions, ...withCopies.slice(firstLabel)];
+}
+
+/** The area outline, under the first label layer so names stay readable. Tiles without the layer draw nothing. */
+function withAreaOutlineLayers(layers: Json[]): Json[] {
+  const source = { source: REMAPLY_SOURCE, "source-layer": AREA_OUTLINE_SOURCE_LAYER, filter: ["==", ["get", "id"], ""] };
+  const outline: Json[] = [
+    { id: AREA_OUTLINE_LAYERS.fill, type: "fill", ...source, paint: { "fill-color": AREA_OUTLINE_COLOR, "fill-opacity": 0.06 } },
+    {
+      id: AREA_OUTLINE_LAYERS.line,
+      type: "line",
+      ...source,
+      layout: { "line-join": "round" },
+      paint: {
+        "line-color": AREA_OUTLINE_COLOR,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.5, 14, 2.5],
+        "line-dasharray": [2, 1.5],
+      },
+    },
+  ];
+  let firstLabel = layers.findIndex((l) => isObject(l) && l.type === "symbol");
+  if (firstLabel < 0) firstLabel = layers.length;
+  return [...layers.slice(0, firstLabel), ...outline, ...layers.slice(firstLabel)];
 }
 
 /** The navigation copy of a flat building layer as a hidden `fill-extrusion` in the flat layer's colour. */

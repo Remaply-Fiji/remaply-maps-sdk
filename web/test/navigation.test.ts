@@ -7,6 +7,8 @@ const tileJson: TileJson = { tiles: ["https://api.remaply.com/v1/tiles/remaply/{
 const noZooms = { tileset: "remaply", buildingMinZoom: null, addressNumberMinZoom: null };
 const ids = (layers: any[]) => layers.map((l) => l.id);
 const s = NAVIGATION_LAYER_SUFFIX;
+// The area outline is tested in areas.test.ts.
+const withoutOutline = (layers: any[]) => layers.filter((l) => l["source-layer"] !== "area_outlines");
 
 describe("navigation layers", () => {
   it("adds a hidden copy of the building numbers one zoom earlier", () => {
@@ -19,7 +21,7 @@ describe("navigation layers", () => {
         { id: "pois", type: "symbol", source: "remaply", "source-layer": "pois" },
       ],
     });
-    const layers = prepareStyle(style, tileJson, noZooms).layers as any[];
+    const layers = withoutOutline(prepareStyle(style, tileJson, noZooms).layers);
     expect(ids(layers)).toEqual(["roads", "address-numbers", `address-numbers${s}`, "pois"]);
     expect(layers[2].layout).toEqual({ "text-field": ["get", "number"], visibility: "none" });
     expect(layers[2].filter).toEqual(["all", ["has", "number"], [">=", ["zoom"], ["coalesce", ["-", ["to-number", ["get", "min_zoom"], 1], 1], 0]]]);
@@ -40,7 +42,7 @@ describe("navigation layers", () => {
   });
 
   it("makes the buildings' copy 3D, above the roads and under the labels", () => {
-    const layers = prepareStyle(flat, tileJson, noZooms).layers as any[];
+    const layers = withoutOutline(prepareStyle(flat, tileJson, noZooms).layers);
     expect(ids(layers)).toEqual(["water", "buildings", "road", `buildings${s}`, "road-labels", "pois"]);
     const copy = layers[3];
     expect(copy.type).toBe("fill-extrusion");
@@ -65,13 +67,13 @@ describe("navigation layers", () => {
       { id: "buildings", type: "fill", source: "remaply", "source-layer": "buildings" },
       { id: "road", type: "line", source: "remaply", "source-layer": "roads" },
     ] });
-    const layers = prepareStyle(style, tileJson, noZooms).layers as any[];
+    const layers = withoutOutline(prepareStyle(style, tileJson, noZooms).layers);
     expect(ids(layers)).toEqual(["buildings", "road", `buildings${s}`]);
     expect(layers[2].paint["fill-extrusion-color"]).toBe(BUILDING_3D_COLOR);
   });
 
   it("keeps the buildings' copy flat with navigationBuildings3D off", () => {
-    const layers = prepareStyle(flat, tileJson, { ...noZooms, navigationBuildings3D: false }).layers as any[];
+    const layers = withoutOutline(prepareStyle(flat, tileJson, { ...noZooms, navigationBuildings3D: false }).layers);
     expect(ids(layers)).toEqual(["water", "buildings", `buildings${s}`, "road", "road-labels", "pois"]);
     expect(layers[2].type).toBe("fill");
   });

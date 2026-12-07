@@ -33,18 +33,29 @@ export {
 export { distanceM, unwrapLongitudes, boundsOf, type LatLon, type Bounds } from "./geo.js";
 export {
   search,
+  autocomplete,
   nearby,
+  nearbyInArea,
+  categories,
+  splitHighlight,
   formatAddress,
   formatCategory,
   NEARBY_CATEGORIES,
   NEARBY_RADIUS_M,
   NEARBY_LIMIT,
+  MAX_NEARBY_RADIUS_M,
+  MAX_NEARBY_LIMIT,
   type Place,
   type Address,
   type SearchOptions,
   type NearbyOptions,
+  type NearbyInAreaOptions,
   type NearbyCategory,
+  type AutocompleteOptions,
+  type Suggestion,
+  type PlaceCategories,
 } from "./search.js";
+export { areaOutline, isArea, outlineBounds, setAreaOutline, type AreaOutline } from "./areas.js";
 export {
   route,
   routePoints,
@@ -62,7 +73,7 @@ export {
   type TravelProfile,
   type Maneuver,
 } from "./directions.js";
-export { loadStyle, MapStyleError, REMAPLY_SOURCE, NAVIGATION_LAYER_SUFFIX, BUILDING_3D_COLOR, BUILDING_3D_OPACITY } from "./style.js";
+export { loadStyle, MapStyleError, REMAPLY_SOURCE, NAVIGATION_LAYER_SUFFIX, BUILDING_3D_COLOR, BUILDING_3D_OPACITY, AREA_OUTLINE_LAYERS, AREA_OUTLINE_COLOR } from "./style.js";
 export { setNavigationMode, navigationVisibleLayers } from "./navigation.js";
 export { RoutePreview, routePreviewGeoJson, ROUTE_COLORS, ROUTE_PREVIEW_LAYERS, type RoutePreviewData } from "./routePreview.js";
 export {

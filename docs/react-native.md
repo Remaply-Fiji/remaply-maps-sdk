@@ -36,6 +36,7 @@ const map = useRef<RemaplyMapViewHandle>(null);
 | `initialCamera` | Where the map opens. Read once. Default: Suva. |
 | `markers` | `{id, location, title?, active?, variant?}`. The `active` pin is drawn red, on top. `variant: 'origin' \| 'stop'` draws a ring, for the start and stops of a route. |
 | `routes` | `{id, points, active?}`. The active line is blue, the others grey behind it. `routePoints(route)` turns a route into points. |
+| `areaOutlineId` | The `id` of an area to outline: a province or island (`isArea(place)`). See [Area outlines](#area-outlines). |
 | `showsUserLocation` | The blue dot, when the app has location permission. The map does not ask: call `requestLocationPermission()`. |
 | `contentInset` | Space covered by your panels, in points: fitted areas keep clear of it. |
 | `onCameraIdle` | The camera stopped moving (also once after loading), with `{center, zoom, bearing, pitch}`. |
@@ -72,6 +73,38 @@ clears with the text:
 ```tsx
 const [query, setQuery] = useState('');
 const { results, isLoading, error } = useSearch(query, { near: mapCenter });
+```
+
+`search` also takes `area`, `categories`, `radiusM` (with `near`) and `country`.
+
+### Suggestions
+
+`useAutocomplete` (or `autocomplete`) suggests categories and places while the user types. The key
+needs the `autocomplete` scope.
+
+```tsx
+const { suggestions, isLoading, error } = useAutocomplete(query, { near: mapCenter });
+
+async function onPick(s: Suggestion) {
+  if (s.place) show(s.place);
+  else if (s.category && s.area) setResults(await nearbyInArea(s.area, { categories: [s.category] }));
+  else if (s.category) setResults(await nearby(mapCenter, { categories: [s.category], radiusM: 20_000 }));
+}
+```
+
+`splitHighlight(suggestion)` cuts the text into parts, with `match` for the ones to show in bold.
+`categories()` lists every category code with its name.
+
+### Area outlines
+
+Outline a province or an island on the map, and fit it on screen:
+
+```tsx
+<RemaplyMapView ref={map} areaOutlineId={selected && isArea(selected) ? selected.id : null} />;
+
+const outline = await areaOutline(place.id); // null for most towns: known only by a point
+const bounds = outline && outlineBounds(outline);
+if (bounds) map.current?.fitBounds(bounds);
 ```
 
 ## Directions

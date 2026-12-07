@@ -4,20 +4,29 @@ import { setWorkerUrl } from "maplibre-gl";
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import {
   RemaplyMap,
+  areaOutline,
+  autocomplete,
   configure,
   directionsErrorMessage,
   formatAddress,
+  formatCategory,
   formatDistance,
   formatDuration,
+  isArea,
   isCancelled,
   mainRoad,
+  nearby,
+  nearbyInArea,
+  outlineBounds,
   route,
   routePoints,
   search,
   searchErrorMessage,
+  splitHighlight,
   type LatLon,
   type Place,
   type Route,
+  type Suggestion,
 } from "@remaply/maps";
 
 setWorkerUrl(maplibreWorkerUrl);
@@ -48,7 +57,7 @@ previewButton.addEventListener("click", () => {
   if (shown) map.previewSteps(shown);
 });
 
-// Search as you type: debounced, and each new search cancels the one before.
+// Suggestions as you type: debounced, and each new request cancels the one before. Enter searches the text.
 let timer: ReturnType<typeof setTimeout> | undefined;
 let pending: AbortController | undefined;
 input.addEventListener("input", () => {
@@ -63,36 +72,112 @@ input.addEventListener("input", () => {
   timer = setTimeout(async () => {
     pending = new AbortController();
     try {
-      const places = await search(query, { near: map.getCenter(), limit: 8, signal: pending.signal });
-      showResults(places);
-      status.textContent = places.length ? "" : "No results.";
+      const suggestions = await autocomplete(query, { near: map.getCenter(), limit: 8, signal: pending.signal });
+      list.replaceChildren(...suggestions.map(suggestionItem));
+      status.textContent = suggestions.length ? "" : "No suggestions.";
     } catch (error) {
-      if (!isCancelled(error)) status.textContent = searchErrorMessage(error);
+      if (!isCancelled(error)) status.textContent = searchErrorMessage(error, "autocomplete");
     }
   }, 250);
 });
+input.addEventListener("keydown", (e) => {
+  const query = input.value.trim();
+  if (e.key === "Enter" && query) void showResults("search", (signal) => search(query, { near: map.getCenter(), signal }));
+});
 
-function showResults(places: Place[]) {
-  list.replaceChildren(
-    ...places.map((place) => {
-      const item = document.createElement("li");
-      item.tabIndex = 0;
-      const name = document.createElement("strong");
-      name.textContent = place.name;
-      const address = document.createElement("small");
-      address.textContent = formatAddress(place);
-      item.append(name, address);
-      const pick = () => void directionsTo(place);
-      item.addEventListener("click", pick);
-      item.addEventListener("keydown", (e) => e.key === "Enter" && pick());
-      return item;
+function suggestionItem(suggestion: Suggestion): HTMLLIElement {
+  const { place } = suggestion;
+  const title = document.createElement("span");
+  // What matches the typed text in bold.
+  title.append(
+    ...splitHighlight(suggestion).map((part) => {
+      const node = document.createElement(part.match ? "strong" : "span");
+      node.textContent = part.text;
+      return node;
     }),
   );
+  const detail = place
+    ? [formatCategory(place.category), formatAddress(place)].filter(Boolean).join(" · ")
+    : suggestion.area ? "Search in this area" : "Search nearby";
+  return listItem(title, detail, () => pickSuggestion(suggestion));
+}
+
+/** A category is searched, in its area or around the map centre; a place is shown. */
+function pickSuggestion({ text, place, category, area }: Suggestion) {
+  if (place) return pickPlace(place);
+  if (!category) return;
+  input.value = text;
+  void showResults("geocode", (signal) =>
+    area
+      ? nearbyInArea(area, { categories: [category], signal })
+      : nearby(map.getCenter(), { categories: [category], radiusM: 20_000, signal }),
+  );
+}
+
+async function showResults(scope: "search" | "geocode", request: (signal: AbortSignal) => Promise<Place[]>) {
+  clearTimeout(timer);
+  pending?.abort();
+  pending = new AbortController();
+  try {
+    const places = await request(pending.signal);
+    list.replaceChildren(
+      ...places.map((place) => {
+        const name = document.createElement("strong");
+        name.textContent = place.name;
+        return listItem(name, formatAddress(place), () => pickPlace(place));
+      }),
+    );
+    status.textContent = places.length ? "" : "No results.";
+  } catch (error) {
+    if (!isCancelled(error)) status.textContent = searchErrorMessage(error, scope);
+  }
+}
+
+function listItem(title: HTMLElement, detail: string, pick: () => void): HTMLLIElement {
+  const item = document.createElement("li");
+  item.tabIndex = 0;
+  const small = document.createElement("small");
+  small.textContent = detail;
+  item.append(title, small);
+  item.addEventListener("click", pick);
+  item.addEventListener("keydown", (e) => e.key === "Enter" && pick());
+  return item;
+}
+
+function pickPlace(place: Place) {
+  clearTimeout(timer);
+  pending?.abort();
+  if (isArea(place)) void showArea(place);
+  else void directionsTo(place);
+}
+
+/** The area last picked, so a slow outline does not move the map after another pick. */
+let shownArea: string | null = null;
+
+/** A province, an island, a town: its outline, fitted on screen. Most towns have none: a pin. */
+async function showArea(place: Place) {
+  list.replaceChildren();
+  input.value = place.name;
+  status.textContent = formatAddress(place);
+  map.stepPreview.exit();
+  shown = undefined;
+  previewButton.hidden = true;
+  map.setRoutes([]);
+  map.setMarkers([{ id: place.id, location: place.location, label: place.name, active: true }]);
+  map.setAreaOutline(place.id);
+  shownArea = place.id;
+  const outline = await areaOutline(place.id).catch(() => null);
+  if (shownArea !== place.id) return;
+  const bounds = outline && outlineBounds(outline);
+  if (bounds) map.fitBounds(bounds);
+  else map.flyTo(place.location, 10);
 }
 
 /** Driving directions from where the map is (or the user is) to [place]. */
 async function directionsTo(place: Place) {
   list.replaceChildren();
+  shownArea = null;
+  map.setAreaOutline(null);
   input.value = place.name;
   const from: LatLon = await currentPosition().catch(() => map.getCenter());
   map.setMarkers([

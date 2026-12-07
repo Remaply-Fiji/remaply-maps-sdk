@@ -26,6 +26,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 // Copy of the GET /v1/search and /v1/reverse contracts (app/features/search/schemas.py in the API).
+// Suggestions, categories and area outlines are in Suggestions.kt.
 // Change both together when the contract changes.
 
 @Serializable
@@ -42,7 +43,7 @@ data class Address(
 data class Place(
     val id: String,
     val name: String,
-    /** `poi`, `building`, `administrative_area`... A string so that new values do not break the app. */
+    /** `poi`, `address`, `administrative_area`, `road`... A string so that new values do not break the app. */
     val type: String = "",
     val category: String = "",
     val categories: List<String> = emptyList(),
@@ -56,6 +57,12 @@ data class Place(
     val website: String? = null,
     val brand: String? = null,
 ) {
+    /**
+     * True for an area: a province, an island, a town. Pass its [id] to the map to draw its outline,
+     * and to [RemaplySearch.areaOutline] to fit it on screen.
+     */
+    val isArea: Boolean get() = type == AREA_TYPE
+
     /** `12 Victoria Parade, Suva, Fiji`. */
     val formattedAddress: String
         get() {
@@ -70,6 +77,8 @@ data class Place(
         get() = category.replace('_', ' ').replaceFirstChar { it.uppercase() }
 
     companion object {
+        private const val AREA_TYPE = "administrative_area"
+
         /** A point picked on the map, which is not a place in the search data. */
         fun droppedPin(location: LatLon): Place = Place(
             id = "pin:${location.lat},${location.lon}",
@@ -98,20 +107,62 @@ object NearbyCategories {
         NearbyCategory("hospital", "Health", listOf("hospital")),
     )
 
-    /** Limits of /v1/reverse. */
+    /** Defaults of [RemaplySearch.nearby]. */
     const val RADIUS_M = 5000
     const val LIMIT = 20
+
+    /** The most the API takes (/v1/reverse). */
+    const val MAX_RADIUS_M = 150_000
+    const val MAX_LIMIT = 50
 }
+
+/** Narrows a text search. Everything is optional. */
+data class SearchFilter(
+    /** Only results in this area: the [Place.id] of an area ([Place.isArea]). */
+    val area: String? = null,
+    /** Only these categories and their children, e.g. `hotel`. */
+    val categories: List<String> = emptyList(),
+    /** Only results within this many metres of `near` (1–100,000). Needs `near`. */
+    val radiusM: Int? = null,
+    /** Only results in this country: an ISO 3166-1 alpha-2 code, e.g. `FJ`. */
+    val country: String? = null,
+)
 
 class RemaplySearch internal constructor(private val client: RemaplyClient) {
     /** Places matching [query], nearest to [near] first when given. The key needs the `search` scope. */
     @Throws(Exception::class)
-    suspend fun search(query: String, near: LatLon?, limit: Int = 10): List<Place> =
+    suspend fun search(query: String, near: LatLon?, limit: Int = 10): List<Place> = search(query, near, SearchFilter(), limit)
+
+    /** Places matching [query] and [filter], nearest to [near] first when given. The key needs the `search` scope. */
+    @Throws(Exception::class)
+    suspend fun search(query: String, near: LatLon?, filter: SearchFilter, limit: Int = 10): List<Place> =
         client.get(
             "/v1/search",
-            mapOf("q" to query.trim(), "lat" to near?.lat, "lon" to near?.lon, "limit" to limit),
+            mapOf(
+                "q" to query.trim(),
+                "lat" to near?.lat,
+                "lon" to near?.lon,
+                "radius_m" to filter.radiusM,
+                "country" to filter.country,
+                "category" to filter.categories,
+                "area" to filter.area,
+                "limit" to limit,
+            ),
             SearchResponse.serializer(),
         ).results
+
+    /**
+     * Suggestions while the user types: categories to search ("Japanese restaurant", "Pharmacy in
+     * Labasa"), then places. Call it when typing pauses; [SearchController] does, with
+     * `suggestions` on. At most 10. The key needs the `autocomplete` scope.
+     */
+    @Throws(Exception::class)
+    suspend fun autocomplete(query: String, near: LatLon?, country: String? = null, limit: Int = AUTOCOMPLETE_LIMIT): List<Suggestion> =
+        client.get(
+            "/v1/autocomplete",
+            mapOf("q" to query.trim(), "lat" to near?.lat, "lon" to near?.lon, "country" to country, "limit" to limit),
+            AutocompleteResponse.serializer(),
+        ).suggestions
 
     /** Places nearest to a point, nearest first. The key needs the `geocode` scope. */
     @Throws(Exception::class)
@@ -121,6 +172,63 @@ class RemaplySearch internal constructor(private val client: RemaplyClient) {
             mapOf("lat" to near.lat, "lon" to near.lon, "category" to categories, "radius_m" to radiusM, "limit" to limit),
             SearchResponse.serializer(),
         ).results
+
+    /**
+     * Places in an area ("pharmacies in Labasa"): [areaId] is the [Place.id] of an area or the
+     * [Suggestion.area] of a suggestion. Nearest to [near] first, else nearest to the area's centre.
+     * Throws `area_not_found` for an unknown area. The key needs the `geocode` scope.
+     */
+    @Throws(Exception::class)
+    suspend fun nearbyInArea(areaId: String, categories: List<String>, near: LatLon? = null, limit: Int = NearbyCategories.LIMIT): List<Place> =
+        client.get(
+            "/v1/reverse",
+            mapOf("area" to areaId, "lat" to near?.lat, "lon" to near?.lon, "category" to categories, "limit" to limit),
+            SearchResponse.serializer(),
+        ).results
+
+    /** The categories nearby search takes, most places first, and their other names. The key needs the `search` scope. */
+    @Throws(Exception::class)
+    suspend fun categories(): PlaceCategories = client.get("/v1/categories", emptyMap(), PlaceCategories.serializer())
+
+    /**
+     * The boundary of an area ([Place.isArea]), to fit it on screen. Null when it has none: most
+     * towns and villages are known only by a point. The key needs the `search` scope.
+     */
+    @Throws(Exception::class)
+    suspend fun areaOutline(areaId: String): AreaOutline? = areaOutlineFeature(areaId)?.toOutline()
+
+    internal suspend fun areaOutlineFeature(areaId: String): AreaOutlineFeature? {
+        // Not an id of the search data (a dropped pin): nothing to ask for, and not safe in a path.
+        if (!AREA_ID.matches(areaId)) return null
+        return try {
+            client.get("/v1/areas/$areaId/outline", emptyMap(), AreaOutlineFeature.serializer())
+        } catch (e: RemaplyApiException) {
+            // No outline, no such area, or an API from before outlines.
+            if (e.status == 404) null else throw e
+        }
+    }
+
+    companion object {
+        /** Default number of suggestions, categories and places together. */
+        const val AUTOCOMPLETE_LIMIT = 6
+
+        /** The most suggestions the API gives. */
+        const val MAX_AUTOCOMPLETE_LIMIT = 10
+
+        private val AREA_ID = Regex("[A-Za-z0-9-]{1,64}")
+    }
+}
+
+/** What a search box shows. */
+enum class SearchMode {
+    /** Suggestions for the text typed so far ([SearchState.suggestions]). Only with `suggestions` on. */
+    SUGGEST,
+
+    /** Results of the text. */
+    SEARCH,
+
+    /** Results of one category, around the map centre or in an area. */
+    NEARBY,
 }
 
 data class SearchState(
@@ -132,6 +240,14 @@ data class SearchState(
     val errorMessage: String? = null,
     /** True once the map has moved far enough from where the nearby search was made. */
     val canSearchThisArea: Boolean = false,
+    val mode: SearchMode = SearchMode.SEARCH,
+    /**
+     * Categories and places for the text typed so far, in [SearchMode.SUGGEST]; [results] then holds
+     * the places among them, for the map. Handle a tap with [SearchController.pick].
+     */
+    val suggestions: List<Suggestion> = emptyList(),
+    /** The id of the area the nearby search is in ("Pharmacy in Labasa"); null around the map centre. */
+    val nearbyArea: String? = null,
 ) {
     val hasSearch: Boolean get() = nearby != null || text.isNotBlank()
 }
@@ -140,14 +256,20 @@ data class SearchState(
  * Search box state, as `useSearchBox` in the web app: debounced text search biased to the map
  * centre, or a nearby search for one category. Also used for the start and destination fields of
  * directions, with a smaller [limit].
+ *
+ * With [suggestions], typing shows suggestions from /v1/autocomplete instead of results (the key
+ * needs the `autocomplete` scope): call [pick] when one is tapped, and [submit] when the user presses
+ * the keyboard's search key, to search the text itself.
  */
 class SearchController(
     private val repository: RemaplySearch,
     private val limit: Int = 10,
     private val debounceMs: Long = 250,
+    private val suggestions: Boolean = false,
 ) {
+    private val typingMode = if (suggestions) SearchMode.SUGGEST else SearchMode.SEARCH
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val _state = MutableStateFlow(SearchState())
+    private val _state = MutableStateFlow(SearchState(mode = typingMode))
     val state: StateFlow<SearchState> = _state.asStateFlow()
     private var job: Job? = null
     private var mapCenter: LatLon? = null
@@ -170,16 +292,48 @@ class SearchController(
         val near = mapCenter
         nearbyCenter = null
         // Fetching from the first key press, so "no results" does not flash during the debounce.
-        _state.value = current.copy(text = text, nearby = null, canSearchThisArea = false, errorMessage = null, isFetching = text.isNotBlank())
+        _state.value = current.copy(
+            text = text, nearby = null, nearbyArea = null, mode = typingMode, canSearchThisArea = false,
+            errorMessage = null, isFetching = text.isNotBlank(),
+        )
         job?.cancel()
         if (text.isBlank()) {
-            _state.value = _state.value.copy(results = emptyList(), isFetching = false)
+            _state.value = _state.value.copy(results = emptyList(), suggestions = emptyList(), isFetching = false)
             return
         }
         job = scope.launch {
             delay(debounceMs)
-            fetch { repository.search(text, near, limit) }
+            if (suggestions) fetchSuggestions(text, near) else fetch("search") { repository.search(text, near, limit) }
         }
+    }
+
+    /** Search the text itself now, when no suggestion is picked: the keyboard's search key. */
+    fun submit() {
+        val text = _state.value.text
+        // During a nearby search the text is the category's name: not text to search for.
+        if (text.isBlank() || _state.value.nearby != null) return
+        val near = mapCenter
+        _state.value = _state.value.copy(mode = SearchMode.SEARCH, suggestions = emptyList(), errorMessage = null)
+        job?.cancel()
+        job = scope.launch { fetch("search") { repository.search(text, near, limit) } }
+    }
+
+    /**
+     * A suggestion was tapped. A category is searched, in its area or around the map centre, and
+     * null is returned; a place is returned, for the app to show.
+     */
+    fun pick(suggestion: Suggestion): Place? {
+        val code = suggestion.category ?: return suggestion.place
+        val category = NearbyCategory("suggestion:$code", suggestion.text, listOf(code))
+        val area = suggestion.area
+        if (area != null) searchInArea(category, area) else searchNearby(category)
+        return null
+    }
+
+    /** Search one category in an area: [areaId] is the [Place.id] of an area ([Place.isArea]). */
+    fun searchInArea(category: NearbyCategory, areaId: String) {
+        nearbyCenter = null
+        startNearby(category, areaId) { repository.nearbyInArea(areaId, category.categories) }
     }
 
     /** Search one category around the map centre. Does nothing while there is no centre yet. */
@@ -191,13 +345,14 @@ class SearchController(
     /** Repeat the nearby search from the current map centre. */
     fun searchThisArea() {
         val category = _state.value.nearby ?: return
-        searchNearby(category)
+        // An area does not move with the map.
+        if (_state.value.nearbyArea == null) searchNearby(category)
     }
 
     fun clear() {
         job?.cancel()
         nearbyCenter = null
-        _state.value = SearchState()
+        _state.value = SearchState(mode = typingMode)
     }
 
     fun watch(block: (SearchState) -> Unit): Cancellable = watchState(scope, state, block)
@@ -206,32 +361,56 @@ class SearchController(
 
     private fun searchNearbyAt(category: NearbyCategory, near: LatLon) {
         nearbyCenter = near
-        _state.value = _state.value.copy(text = category.label, nearby = category, canSearchThisArea = false, errorMessage = null)
+        startNearby(category, null) { repository.nearby(near, category.categories, NEARBY_RADIUS_M) }
+    }
+
+    private fun startNearby(category: NearbyCategory, area: String?, request: suspend () -> List<Place>) {
+        _state.value = _state.value.copy(
+            text = category.label, nearby = category, nearbyArea = area, mode = SearchMode.NEARBY, suggestions = emptyList(),
+            canSearchThisArea = false, errorMessage = null,
+        )
         job?.cancel()
-        job = scope.launch { fetch { repository.nearby(near, category.categories) } }
+        job = scope.launch { fetch("geocode", request) }
+    }
+
+    private suspend fun fetchSuggestions(text: String, near: LatLon?) {
+        var found = emptyList<Suggestion>()
+        fetch("autocomplete") {
+            found = repository.autocomplete(text, near, limit = limit.coerceIn(1, RemaplySearch.MAX_AUTOCOMPLETE_LIMIT))
+            found.mapNotNull { it.place }
+        }
+        _state.value = _state.value.copy(suggestions = found)
     }
 
     // Not named `run`: inside `launch {}` that would resolve to the stdlib `CoroutineScope.run {}`.
-    private suspend fun fetch(request: suspend () -> List<Place>) {
+    // [scope]: the API key scope the request needs, for the error message.
+    private suspend fun fetch(scope: String, request: suspend () -> List<Place>) {
         _state.value = _state.value.copy(isFetching = true)
         _state.value = try {
             _state.value.copy(results = request(), isFetching = false, errorMessage = null)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.value.copy(results = emptyList(), isFetching = false, errorMessage = searchErrorMessage(e))
+            _state.value.copy(results = emptyList(), isFetching = false, errorMessage = searchErrorMessage(e, scope))
         }
     }
 
     private companion object {
         /** How far the map must move before "Search this area" shows. */
         const val SEARCH_AREA_MIN_MOVE_M = 500.0
+
+        /** As the web app: wide enough to find something outside the towns. Results are nearest first. */
+        const val NEARBY_RADIUS_M = 20_000
     }
 }
 
-fun searchErrorMessage(error: Throwable): String = when (error) {
+fun searchErrorMessage(error: Throwable): String = searchErrorMessage(error, "search")
+
+/** [scope]: the API key scope the failed request needs: `search`, `geocode` (nearby) or `autocomplete`. */
+fun searchErrorMessage(error: Throwable, scope: String): String = when (error) {
     is RemaplyApiException -> when (error.code) {
-        "scope_not_allowed" -> "The API key has no search scope. Add it in Remaply Console."
+        "scope_not_allowed" -> "The API key has no $scope scope. Add it in Remaply Console."
+        "area_not_found" -> "This area is no longer available. Search for it again."
         "search_unavailable" -> "Search is unavailable right now. Try again shortly."
         else -> apiKeyErrorMessage(error) ?: "Search failed. Please try again."
     }

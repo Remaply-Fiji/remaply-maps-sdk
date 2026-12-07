@@ -26,8 +26,8 @@ const places = await search('hospital', { near: { lat: -18.1416, lon: 178.4419 }
   development build: Expo Go cannot load native code).
 - Android 8.0 (API 26) or later, built with Kotlin 2.2 or later (React Native 0.82+ does; see the
   guide for 0.76–0.81). iOS 16 or later.
-- A **publishable** Remaply API key (`rmp_pk_...`) with the `tiles`, `styles`, `search`, `geocode`
-  and `routing` scopes, from Remaply Console.
+- A **publishable** Remaply API key (`rmp_pk_...`) with the `tiles`, `styles`, `search`,
+  `autocomplete`, `geocode` and `routing` scopes, from Remaply Console.
 
 ## Install
 
@@ -84,10 +84,12 @@ The full guide: [Getting started on React Native](https://github.com/Remaply-Fij
 
 | | |
 |---|---|
-| `RemaplyMapView` | The Remaply map with markers, route lines, the user's position, camera control (`flyTo`, `fitBounds`, `fitPoints` through a ref) and tap events |
+| `RemaplyMapView` | The Remaply map with markers, route lines, area outlines, the user's position, camera control (`flyTo`, `fitBounds`, `fitPoints` through a ref) and tap events |
 | `search`, `nearby`, `reverseGeocode` | Places and addresses, biased to a location; nearby search by category |
+| `autocomplete`, `nearbyInArea`, `categories` | Suggestions while typing; a category in a town, island or province; the category codes |
+| `areaOutline`, `outlineBounds` | Fit a province or island on screen |
 | `route` | Routes for car, motorcycle, walking, cycling and truck, with alternatives, stops and turn-by-turn steps |
-| `useSearch`, `useDirections` | React hooks over them: debounced search as the user types, routes that follow the trip |
+| `useSearch`, `useAutocomplete`, `useDirections` | React hooks over them: debounced search and suggestions as the user types, routes that follow the trip |
 | `RemaplyNavigationView` | The complete navigation screen: maneuver banner, voice, follow camera, speed, rerouting, stops, arrival; progress and rerouting events; simulation |
 
 Types follow the Remaply API (`distance_m`, `road_names`...), as in the web package

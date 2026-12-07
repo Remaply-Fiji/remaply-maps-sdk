@@ -17,6 +17,11 @@ public final class RNRemaplyMapHostView: UIView {
         didSet { if routesJson != oldValue { model.routes = RemaplyBridge.shared.decodeMapRoutes(text: routesJson) } }
     }
 
+    /// The area to outline; empty: none.
+    @objc public var areaOutlineId: String = "" {
+        didSet { model.areaOutlineId = areaOutlineId.isEmpty ? nil : areaOutlineId }
+    }
+
     @objc public var showsUserLocation: Bool = false {
         didSet { model.showsUserLocation = showsUserLocation }
     }
@@ -85,6 +90,7 @@ public final class RNRemaplyMapHostView: UIView {
 final class HostedMapModel: ObservableObject {
     @Published var markers: [MapMarker] = []
     @Published var routes: [MapRoute] = []
+    @Published var areaOutlineId: String?
     @Published var showsUserLocation = false
     @Published var focus: MapFocus?
     @Published var insets = UIEdgeInsets.zero
@@ -103,6 +109,7 @@ struct HostedMap: View {
             showsUserLocation: model.showsUserLocation,
             focus: model.focus,
             insets: model.insets,
+            areaOutlineId: model.areaOutlineId,
             onMapTap: { [weak host] in host?.onMapPress?(RNRemaplyMapHostView.coordinate($0)) },
             onMapLongPress: { [weak host] in host?.onMapLongPress?(RNRemaplyMapHostView.coordinate($0)) },
             onMarkerTap: { [weak host] in host?.onMarkerPress?(["id": $0]) },

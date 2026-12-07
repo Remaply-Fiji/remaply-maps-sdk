@@ -48,6 +48,11 @@ public class RemaplyMapViewManager extends SimpleViewManager<RemaplyMapHostView>
     view.setRoutes(RemaplyBridge.INSTANCE.decodeMapRoutes(json));
   }
 
+  @ReactProp(name = "areaOutlineId")
+  public void setAreaOutlineId(RemaplyMapHostView view, @Nullable String areaId) {
+    view.setAreaOutlineId(areaId);
+  }
+
   @ReactProp(name = "showsUserLocation", defaultBoolean = false)
   public void setShowsUserLocation(RemaplyMapHostView view, boolean shows) {
     view.setShowsUserLocation(shows);

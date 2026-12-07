@@ -52,10 +52,14 @@ function genericMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Copy for a failed search. */
-export function searchErrorMessage(error: unknown): string {
+/**
+ * Copy for a failed search. [scope]: the API key scope the request needs: `search` (default),
+ * `geocode` for `nearby()` and `nearbyInArea()`, `autocomplete` for `autocomplete()`.
+ */
+export function searchErrorMessage(error: unknown, scope: "search" | "geocode" | "autocomplete" = "search"): string {
   if (error instanceof RemaplyApiError) {
-    if (error.code === "scope_not_allowed") return "The API key has no search scope. Add it in Remaply Console.";
+    if (error.code === "scope_not_allowed") return `The API key has no ${scope} scope. Add it in Remaply Console.`;
+    if (error.code === "area_not_found") return "This area is no longer available. Search for it again.";
     if (error.code === "search_unavailable") return "Search is unavailable right now. Try again shortly.";
     return apiKeyErrorMessage(error) ?? "Search failed. Please try again.";
   }

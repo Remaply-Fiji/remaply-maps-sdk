@@ -87,8 +87,26 @@ object MapSettings {
     /** Colour of the 3D buildings when the style's building layer has no `fill-color`. */
     const val BUILDING_3D_COLOR = "#dcdfeb"
 
+    /**
+     * Tile layer of the boundaries of areas and islands, by the id search gives them. Map styles do
+     * not draw it: the SDK adds two layers that show one area ([AreaOutlineLayers]).
+     */
+    const val AREA_OUTLINE_SOURCE_LAYER = "area_outlines"
+
     /** Opacity of the 3D buildings: solid enough to read as blocks, the street behind still shows. */
     const val BUILDING_3D_OPACITY = 0.85
+}
+
+/**
+ * The outline of one area on the map: a light fill and a dashed border, as in the web app. The style
+ * from [MapStyleLoader] has both layers, filtered to no area; the map views set the filter to
+ * `["==", ["get", "id"], <area id>]`.
+ */
+object AreaOutlineLayers {
+    const val FILL = "remaply-sdk-area-outline-fill"
+    const val LINE = "remaply-sdk-area-outline-line"
+    const val COLOR = "#d93025"
+    val ids: List<String> = listOf(FILL, LINE)
 }
 
 /** Tile layers whose style layers get a navigation copy (see [MapSettings.NAVIGATION_LAYER_SUFFIX]). */
@@ -192,7 +210,7 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
         if (glyphs == null || !glyphs.startsWith("http")) updated["glyphs"] = JsonPrimitive(MapSettings.FALLBACK_GLYPHS)
         (style["layers"] as? JsonArray)?.let { layers ->
             val earlier = withMinZooms(layers, mapOf(MapSettings.BUILDING_SOURCE_LAYER to buildingMinZoom, MapSettings.ADDRESS_SOURCE_LAYER to addressNumberMinZoom))
-            updated["layers"] = withNavigationLayers(earlier, navigationBuildings3D)
+            updated["layers"] = withAreaOutlineLayers(withNavigationLayers(earlier, navigationBuildings3D))
         }
         return JsonObject(updated).toString()
     }
@@ -267,6 +285,28 @@ class MapStyleLoader internal constructor(private val client: RemaplyClient) {
         if (extrusions.isEmpty()) return JsonArray(withCopies)
         val firstLabel = withCopies.indexOfFirst { (it as? JsonObject)?.type == "symbol" }.takeIf { it >= 0 } ?: withCopies.size
         return JsonArray(withCopies.subList(0, firstLabel) + extrusions + withCopies.subList(firstLabel, withCopies.size))
+    }
+
+    /**
+     * The [AreaOutlineLayers], under the first label layer so names stay readable, showing no area.
+     * In the tiles the coast is as detailed as the zoom; tiles without the layer draw nothing.
+     */
+    private fun withAreaOutlineLayers(layers: JsonArray): JsonArray {
+        fun layer(id: String, type: String, rest: String) = client.json.parseToJsonElement(
+            """{"id":"$id","type":"$type","source":"${MapSettings.SOURCE}","source-layer":"${MapSettings.AREA_OUTLINE_SOURCE_LAYER}",""" +
+                """"filter":["==",["get","id"],""],$rest}""",
+        )
+        val outline = listOf(
+            layer(AreaOutlineLayers.FILL, "fill", """"paint":{"fill-color":"${AreaOutlineLayers.COLOR}","fill-opacity":0.06}"""),
+            layer(
+                AreaOutlineLayers.LINE,
+                "line",
+                """"layout":{"line-join":"round"},"paint":{"line-color":"${AreaOutlineLayers.COLOR}",""" +
+                    """"line-width":["interpolate",["linear"],["zoom"],6,1.5,14,2.5],"line-dasharray":[2,1.5]}""",
+            ),
+        )
+        val firstLabel = layers.indexOfFirst { (it as? JsonObject)?.type == "symbol" }.takeIf { it >= 0 } ?: layers.size
+        return JsonArray(layers.subList(0, firstLabel) + outline + layers.subList(firstLabel, layers.size))
     }
 
     private val JsonObject.type: String? get() = (this["type"] as? JsonPrimitive)?.contentOrNull

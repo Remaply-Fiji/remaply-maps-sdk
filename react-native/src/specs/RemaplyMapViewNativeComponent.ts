@@ -27,6 +27,8 @@ export interface NativeProps extends ViewProps {
   markersJson?: string;
   /** `[{id, points, active?}]` as JSON. */
   routesJson?: string;
+  /** The area to outline; empty: none. */
+  areaOutlineId?: string;
   showsUserLocation?: WithDefault<boolean, false>;
   /** Where the map opens. Read once. A negative zoom: the SDK's default camera. */
   initialLat?: WithDefault<Double, 0>;

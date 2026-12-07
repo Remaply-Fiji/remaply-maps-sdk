@@ -7,6 +7,7 @@ import com.remaply.maps.RemaplyConfig
 import com.remaply.maps.directions.Maneuver
 import com.remaply.maps.geo.Geo
 import com.remaply.maps.geo.LatLon
+import com.remaply.maps.map.AreaOutlineLayers
 import com.remaply.maps.map.MapBounds
 import com.remaply.maps.map.MapGeometry
 import com.remaply.maps.map.MapSettings
@@ -175,10 +176,10 @@ class MapStyleTest {
         """.trimIndent()
         val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply", buildingMinZoom = null, addressNumberMinZoom = null)).jsonObject["layers"]!!.jsonArray
         assertEquals(
-            listOf("roads", "address-numbers", "address-numbers" + MapSettings.NAVIGATION_LAYER_SUFFIX, "pois"),
+            listOf("roads") + AreaOutlineLayers.ids + listOf("address-numbers", "address-numbers" + MapSettings.NAVIGATION_LAYER_SUFFIX, "pois"),
             layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
         )
-        val copy = layers[2].jsonObject
+        val copy = layers[4].jsonObject
         assertEquals("none", copy["layout"]!!.jsonObject["visibility"]!!.jsonPrimitive.content)
         assertEquals("[\"get\",\"number\"]", copy["layout"]!!.jsonObject["text-field"].toString())
         assertEquals(
@@ -186,7 +187,7 @@ class MapStyleTest {
             copy["filter"].toString(),
         )
         // The original is unchanged.
-        assertNull(layers[1].jsonObject["layout"]!!.jsonObject["visibility"])
+        assertNull(layers[3].jsonObject["layout"]!!.jsonObject["visibility"])
     }
 
     @Test
@@ -201,7 +202,7 @@ class MapStyleTest {
             repository.prepareStyle(style, tileJson, "remaply", buildingMinZoom = null, addressNumberMinZoom = null, navigationBuildings3D = false),
         ).jsonObject["layers"]!!.jsonArray
         assertEquals(
-            listOf("buildings", "buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX, "other-buildings"),
+            listOf("buildings", "buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX, "other-buildings") + AreaOutlineLayers.ids,
             layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
         )
         val copy = layers[1].jsonObject
@@ -231,7 +232,7 @@ class MapStyleTest {
         ).jsonObject["layers"]!!.jsonArray
         val suffix = MapSettings.NAVIGATION_LAYER_SUFFIX
         assertEquals(
-            listOf("water", "buildings", "road", "buildings$suffix", "road-labels", "pois"),
+            listOf("water", "buildings", "road", "buildings$suffix") + AreaOutlineLayers.ids + listOf("road-labels", "pois"),
             layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
         )
         val copy = layers[3].jsonObject
@@ -272,13 +273,25 @@ class MapStyleTest {
         """.trimIndent()
         val layers = Json.parseToJsonElement(repository.prepareStyle(style, tileJson, "remaply")).jsonObject["layers"]!!.jsonArray
         assertEquals(
-            listOf("buildings", "road", "buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX),
+            listOf("buildings", "road", "buildings" + MapSettings.NAVIGATION_LAYER_SUFFIX) + AreaOutlineLayers.ids,
             layers.map { it.jsonObject["id"]!!.jsonPrimitive.content },
         )
         assertEquals(
             MapSettings.BUILDING_3D_COLOR,
             layers[2].jsonObject["paint"]!!.jsonObject["fill-extrusion-color"]!!.jsonPrimitive.content,
         )
+    }
+
+    @Test
+    fun addsTheAreaOutlineUnderTheLabelsShowingNoArea() {
+        val layers = Json.parseToJsonElement(repository.prepareStyle(styleWithFlatBuildings, tileJson, "remaply"))
+            .jsonObject["layers"]!!.jsonArray.map { it.jsonObject }
+        val outline = layers.filter { it["source-layer"]?.jsonPrimitive?.content == "area_outlines" }
+        assertEquals(listOf("fill", "line"), outline.map { it["type"]!!.jsonPrimitive.content })
+        assertTrue(outline.all { it["source"]!!.jsonPrimitive.content == MapSettings.SOURCE })
+        assertTrue(outline.all { it["filter"].toString() == """["==",["get","id"],""]""" })
+        assertEquals("[2,1.5]", outline[1]["paint"]!!.jsonObject["line-dasharray"].toString())
+        assertEquals("symbol", layers[layers.indexOf(outline[1]) + 1]["type"]!!.jsonPrimitive.content)
     }
 
     @Test

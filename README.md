@@ -42,7 +42,7 @@ by both platforms; the UI is native (Jetpack Compose and SwiftUI) on top of MapL
 ## Install
 
 You need a **publishable** Remaply API key (`rmp_pk_...`) from Remaply Console with the `tiles`,
-`styles`, `search`, `geocode` and `routing` scopes.
+`styles`, `search`, `autocomplete`, `geocode` and `routing` scopes.
 
 ### Android
 
@@ -69,7 +69,7 @@ android {
 }
 
 dependencies {
-    implementation("com.github.Remaply-Fiji.remaply-maps-sdk:remaply-maps-android:0.5.0")
+    implementation("com.github.Remaply-Fiji.remaply-maps-sdk:remaply-maps-android:0.6.0")
 }
 ```
 

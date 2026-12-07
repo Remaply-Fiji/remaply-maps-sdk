@@ -105,7 +105,7 @@ object Remaply {
             RemaplyConfig.navigationBuildings3D = value
         }
 
-    /** Places and addresses: text search and nearby search. */
+    /** Places, addresses and areas: text search, suggestions, nearby search and area outlines. */
     val search: RemaplySearch by lazy { RemaplySearch(client) }
 
     /** Routes between places, with turn-by-turn steps. */
@@ -119,6 +119,13 @@ object Remaply {
 
     /** A search box's state: debounced search as the user types. Call `close()` on it when done. */
     fun createSearchController(limit: Int): SearchController = SearchController(search, limit)
+
+    /**
+     * A search box that shows [suggestions] (categories and places) while the user types, instead of
+     * results. The key needs the `autocomplete` scope. See [SearchController].
+     */
+    fun createSearchController(limit: Int, suggestions: Boolean): SearchController =
+        SearchController(search, limit, suggestions = suggestions)
 
     /** A directions panel's state: start, stops, destination and their routes. Call `close()` on it when done. */
     fun createDirectionsController(): DirectionsController = DirectionsController(directions)

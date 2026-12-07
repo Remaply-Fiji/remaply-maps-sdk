@@ -51,10 +51,33 @@ public enum RemaplySDK {
         set { Remaply.shared.mapStyleUrl = newValue?.absoluteString ?? "" }
     }
 
-    /// Places matching `query`, nearest to `near` first when given.
+    /// Places matching `query`, nearest to `near` first when given. `filter` narrows the search to an
+    /// area, categories, a radius or a country.
     @MainActor
-    public static func search(_ query: String, near: CLLocationCoordinate2D? = nil, limit: Int = 10) async throws -> [Place] {
-        try await Remaply.shared.search.search(query: query, near: near.map(LatLon.init), limit: Int32(limit))
+    public static func search(
+        _ query: String,
+        near: CLLocationCoordinate2D? = nil,
+        filter: SearchFilter? = nil,
+        limit: Int = 10
+    ) async throws -> [Place] {
+        let near = near.map(LatLon.init)
+        guard let filter else {
+            return try await Remaply.shared.search.search(query: query, near: near, limit: Int32(limit))
+        }
+        return try await Remaply.shared.search.search(query: query, near: near, filter: filter, limit: Int32(limit))
+    }
+
+    /// Suggestions while the user types: categories to search ("Japanese restaurant", "Pharmacy in
+    /// Labasa"), then places. Call it when typing pauses. At most 10. The key needs the
+    /// `autocomplete` scope.
+    @MainActor
+    public static func autocomplete(
+        _ query: String,
+        near: CLLocationCoordinate2D? = nil,
+        country: String? = nil,
+        limit: Int = 6
+    ) async throws -> [Suggestion] {
+        try await Remaply.shared.search.autocomplete(query: query, near: near.map(LatLon.init), country: country, limit: Int32(limit))
     }
 
     /// Places of `categories` (e.g. `["hospital"]`, `["gas_station"]`) around a point, nearest first.
@@ -71,6 +94,37 @@ public enum RemaplySDK {
             radiusM: Int32(radiusMeters),
             limit: Int32(limit)
         )
+    }
+
+    /// Places of `categories` in an area ("pharmacies in Labasa"): `areaId` is the `id` of an area
+    /// (`Place.isArea`) or the `area` of a suggestion. Nearest to `near` first, else to its centre.
+    @MainActor
+    public static func nearby(
+        inArea areaId: String,
+        categories: [String],
+        near: CLLocationCoordinate2D? = nil,
+        limit: Int = 20
+    ) async throws -> [Place] {
+        try await Remaply.shared.search.nearbyInArea(
+            areaId: areaId,
+            categories: categories,
+            near: near.map(LatLon.init),
+            limit: Int32(limit)
+        )
+    }
+
+    /// The categories nearby search takes, most places first, and their other names.
+    @MainActor
+    public static func categories() async throws -> PlaceCategories {
+        try await Remaply.shared.search.categories()
+    }
+
+    /// The boundary of an area (`Place.isArea`), whose `bounds` fit it on screen. Nil when it has
+    /// none: most towns and villages are known only by a point. ``RemaplyMapView`` draws the outline
+    /// itself, with `areaOutlineId`.
+    @MainActor
+    public static func areaOutline(_ areaId: String) async throws -> AreaOutline? {
+        try await Remaply.shared.search.areaOutline(areaId: areaId)
     }
 
     /// Routes from `origin` through `stops` to `destination`, the best first. `alternatives` (0–2)
