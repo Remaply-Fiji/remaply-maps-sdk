@@ -62,6 +62,7 @@ open class RemaplyMapAndroidView @JvmOverloads constructor(
     private var showsUserLocationState by mutableStateOf(false)
     private var initialCameraState by mutableStateOf(MapSettings.initialCamera)
     private var paddingState by mutableStateOf(PaddingValues())
+    private var areaOutlineIdState by mutableStateOf<String?>(null)
     private var focusState by mutableStateOf<MapFocus?>(null)
 
     private val composeView = ComposeView(context).apply {
@@ -76,6 +77,7 @@ open class RemaplyMapAndroidView @JvmOverloads constructor(
                     showUserLocation = showsUserLocationState,
                     focus = focusState,
                     contentPadding = paddingState,
+                    areaOutlineId = areaOutlineIdState,
                     onMapClick = { listener?.onMapClick(it) },
                     onMapLongClick = { listener?.onMapLongClick(it) },
                     onMarkerClick = { listener?.onMarkerClick(it) },
@@ -97,6 +99,11 @@ open class RemaplyMapAndroidView @JvmOverloads constructor(
 
     fun setRoutes(routes: List<MapRoute>) {
         routesState = routes
+    }
+
+    /** Outline the area with this id (a `Place` with `isArea`); null or empty: none. */
+    fun setAreaOutlineId(areaId: String?) {
+        areaOutlineIdState = areaId?.takeIf { it.isNotEmpty() }
     }
 
     /** Draw the device's position when the app has location permission (the map does not ask). */

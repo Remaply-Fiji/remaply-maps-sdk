@@ -3,7 +3,14 @@
 
 import { describe, expect, it } from 'vitest';
 import { RemaplyError, toRemaplyError } from '../src/errors';
-import { nearbyRequest, parseList, routeRequest, searchRequest } from '../src/requests';
+import {
+  autocompleteRequest,
+  nearbyInAreaRequest,
+  nearbyRequest,
+  parseList,
+  routeRequest,
+  searchRequest,
+} from '../src/requests';
 
 const suva = { lat: -18.1416, lon: 178.4419 };
 const cwm = { lat: -18.1351, lon: 178.4351 };
@@ -19,6 +26,20 @@ describe('searchRequest', () => {
 
   it('defaults to 10 results and no bias', () => {
     expect(JSON.parse(searchRequest('cafe'))).toEqual({ query: 'cafe', near: null, limit: 10 });
+  });
+
+  it('sends the filters that are set', () => {
+    const options = { near: suva, area: 'a-1', categories: ['hotel'], radiusM: 500, country: 'FJ' };
+    expect(JSON.parse(searchRequest('inn', options))).toEqual({
+      query: 'inn',
+      near: suva,
+      limit: 10,
+      area: 'a-1',
+      categories: ['hotel'],
+      radius_m: 500,
+      country: 'FJ',
+    });
+    expect(() => searchRequest('inn', { radiusM: 500 })).toThrow(/radiusM needs near/);
   });
 
   it('rejects a bad point or limit before reaching native code', () => {
@@ -39,10 +60,34 @@ describe('nearbyRequest', () => {
   });
 
   it('enforces the API limits', () => {
-    expect(() => nearbyRequest(suva, { radiusM: 6000 })).toThrow(/radiusM/);
-    expect(() => nearbyRequest(suva, { limit: 21 })).toThrow(/limit/);
+    expect(() => nearbyRequest(suva, { radiusM: 150_001 })).toThrow(/radiusM/);
+    expect(() => nearbyRequest(suva, { limit: 51 })).toThrow(/limit/);
     const r = JSON.parse(nearbyRequest(suva, { categories: ['atm'], radiusM: 100, limit: 1 }));
     expect(r).toMatchObject({ categories: ['atm'], radius_m: 100, limit: 1 });
+  });
+});
+
+describe('autocompleteRequest', () => {
+  it('trims the text and gives at most 10 suggestions', () => {
+    expect(JSON.parse(autocompleteRequest(' pharmacy in lab ', { near: suva }))).toEqual({
+      query: 'pharmacy in lab',
+      near: suva,
+      country: null,
+      limit: 6,
+    });
+    expect(() => autocompleteRequest('x', { limit: 11 })).toThrow(/limit/);
+  });
+});
+
+describe('nearbyInAreaRequest', () => {
+  it('needs an area, not a point', () => {
+    expect(JSON.parse(nearbyInAreaRequest('labasa-id', { categories: ['pharmacy'] }))).toEqual({
+      area: 'labasa-id',
+      near: null,
+      categories: ['pharmacy'],
+      limit: 20,
+    });
+    expect(() => nearbyInAreaRequest('')).toThrow(/areaId/);
   });
 });
 

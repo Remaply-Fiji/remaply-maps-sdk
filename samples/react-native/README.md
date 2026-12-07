@@ -8,7 +8,7 @@ It uses the package from this repository (`file:../../react-native`, its TypeScr
 Metro) and the native SDK built from this repository, so it shows the code as it is now.
 
 You need a **publishable** Remaply API key (`rmp_pk_...`) with the `tiles`, `styles`, `search`,
-`geocode` and `routing` scopes, and the React Native toolchain
+`autocomplete`, `geocode` and `routing` scopes, and the React Native toolchain
 ([Set up your environment](https://reactnative.dev/docs/set-up-your-environment)).
 
 ```sh
@@ -60,7 +60,9 @@ npm install
 
 ## What to try
 
-- Search ("hospital", "cafe"), pick a result: the map flies to it.
+- Search ("hospital", "cafe"), pick a suggestion: the map flies to a place, or lists a category.
+- Search "Taveuni" or "Macuata": the map outlines the island or province and fits it on screen.
+- Type "pharmacy in labasa": a category in an area.
 - **Simulate** drives there from Suva without GPS: banner, voice, rerouting, arrival. In debug builds
   a small label shows what `onProgress` reports.
 - **Navigate** uses your position (the app asks for location permission).

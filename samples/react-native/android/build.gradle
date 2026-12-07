@@ -22,11 +22,13 @@ buildscript {
 apply plugin: "com.facebook.react.rootproject"
 
 // SDK development: the Remaply SDK as published from this repository with
-// `./gradlew publishToMavenLocal` (see README.md), before that version is on JitPack.
+// `./gradlew publishToMavenLocal` (see README.md), and only that: React Native's plugin adds JitPack
+// first, so a version already released there would be used instead of the code in this repository.
 allprojects {
     repositories {
-        mavenLocal {
-            content { includeGroup "com.github.Remaply-Fiji.remaply-maps-sdk" }
+        exclusiveContent {
+            forRepository { mavenLocal() }
+            filter { includeGroup "com.github.Remaply-Fiji.remaply-maps-sdk" }
         }
     }
 }

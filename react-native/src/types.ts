@@ -25,7 +25,7 @@ export interface Address {
 export interface Place {
   id: string;
   name: string;
-  /** `poi`, `building`, `administrative_area`... A string so that new values do not break your code. */
+  /** `poi`, `address`, `administrative_area` (see `isArea()`), `road`... A string so that new values do not break your code. */
   type: string;
   category: string;
   categories: string[];
@@ -38,6 +38,47 @@ export interface Place {
   phone: string | null;
   website: string | null;
   brand: string | null;
+}
+
+/** A suggestion while the user types: a category to search (`category`) or one place (`place`). */
+export interface Suggestion {
+  /** `query` (a category to search) or `place`. */
+  type: 'query' | 'place';
+  /** What to show: `Japanese restaurant`, `Pharmacy in Labasa`, or the place's name. */
+  text: string;
+  /** `[start, end)` character ranges of `text` that match what was typed; see `splitHighlight()`. */
+  highlight: Array<[start: number, end: number]>;
+  /** For a category: its code, for `nearby()`, or `nearbyInArea()` when `area` is set. */
+  category: string | null;
+  /** For a category typed with a place ("pharmacy in Labasa"): the id of the area to search it in. */
+  area: string | null;
+  /** For a place: the place, as `search()` gives it. */
+  place: Place | null;
+}
+
+/** The categories nearby search takes. */
+export interface PlaceCategories {
+  /** The codes, most places first: `{ code: 'japanese_restaurant', name: 'Japanese restaurant', poi_count: 12 }`. */
+  categories: Array<{ code: string; name: string; poi_count: number }>;
+  /** Other names it takes: `{ name: 'fuel', categories: ['fueling_station'] }`. */
+  aliases: Array<{ name: string; categories: string[] }>;
+}
+
+/**
+ * The boundary of an area, as a GeoJSON Feature (`[lon, lat]`). An island across the antimeridian
+ * (Taveuni, in Fiji) is split there, into parts at 179.x and -179.x.
+ */
+export interface AreaOutline {
+  type: 'Feature';
+  id: string;
+  properties: {
+    name: string;
+    /** The area's category: `province`, `island`, `country`... */
+    type: string;
+  };
+  geometry:
+    | { type: 'Polygon'; coordinates: Array<Array<[number, number]>> }
+    | { type: 'MultiPolygon'; coordinates: Array<Array<Array<[number, number]>>> };
 }
 
 /** How you travel: the API's `profile`. */

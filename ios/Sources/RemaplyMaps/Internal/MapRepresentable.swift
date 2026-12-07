@@ -24,6 +24,8 @@ struct MapRepresentable: UIViewRepresentable {
     var navigating = false
     /// Space covered by the screen's panels: the map centres and fits routes in what is left.
     var insets = UIEdgeInsets.zero
+    /// The area to outline (the `id` of a `Place` with `isArea`); nil: none.
+    var areaOutlineId: String?
     var onMapTap: ((LatLon) -> Void)?
     var onMapLongPress: ((LatLon) -> Void)?
     var onMarkerTap: ((String) -> Void)?
@@ -73,6 +75,7 @@ struct MapRepresentable: UIViewRepresentable {
         private var appliedMarkers: [MapMarker] = []
         private var appliedRoutes: [MapRoute] = []
         private var appliedPuck: MapPuck?
+        private var appliedAreaOutlineId: String?
         private var appliedNavigating: Bool?
 
         func attach(to view: MLNMapView) {
@@ -103,6 +106,10 @@ struct MapRepresentable: UIViewRepresentable {
             if props.markers != appliedMarkers { setMarkers(props.markers); appliedMarkers = props.markers }
             if props.routes != appliedRoutes { setRoutes(props.routes); appliedRoutes = props.routes }
             if props.puck != appliedPuck { setPuck(props.puck); appliedPuck = props.puck }
+            if props.areaOutlineId != appliedAreaOutlineId {
+                view.style?.setAreaOutline(props.areaOutlineId)
+                appliedAreaOutlineId = props.areaOutlineId
+            }
             if props.navigating != appliedNavigating {
                 setNavigationLabels(props.navigating, in: view)
                 view.compassView.compassVisibility = props.navigating ? .hidden : .adaptive
@@ -309,6 +316,7 @@ struct MapRepresentable: UIViewRepresentable {
             appliedMarkers = []
             appliedRoutes = []
             appliedPuck = nil
+            appliedAreaOutlineId = nil
             appliedNavigating = nil
             lastInsets = .zero
             if let props { apply(props, to: mapView) }

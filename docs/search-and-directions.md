@@ -18,7 +18,40 @@ let places = try await RemaplySDK.search("hospital", near: coordinate, limit: 10
 Results come nearest to `near` first when it is given; pass the user's position or the map centre.
 A `Place` has `id`, `name`, `category`, `location`, `address`, `formattedAddress`,
 `formattedCategory`, `distanceM` (from `near`), `phone`, `website`, `brand`, `isVerified` and
-`virtualAddressCode`.
+`virtualAddressCode`. `isArea` is true for a province, an island or a town (see
+[Area outlines](#area-outlines)).
+
+A `SearchFilter` narrows the search to an area, categories, a radius around `near` or a country:
+
+```kotlin
+Remaply.search.search("inn", near = null, SearchFilter(area = taveuni.id, categories = listOf("hotel")))
+```
+
+```swift
+try await RemaplySDK.search("inn", filter: SearchFilter(area: taveuni.id, categories: ["hotel"], radiusM: nil, country: nil))
+```
+
+### Suggestions
+
+Suggestions while the user types: categories to search ("Japanese restaurant", "Pharmacy in
+Labasa"), then places. The key needs the `autocomplete` scope.
+
+```kotlin
+val suggestions = Remaply.search.autocomplete("pharmacy in lab", near = mapCenter)
+```
+
+```swift
+let suggestions = try await RemaplySDK.autocomplete("pharmacy in lab", near: mapCenter)
+```
+
+Show `text`, or `parts` to put what matches in bold (`isMatch`). When one is tapped:
+
+- `place` is set: show the place.
+- `category` and `area` are set: search the category in that area, with `nearbyInArea` /
+  `nearby(inArea:)`.
+- only `category` is set: search it around the user or the map centre, with `nearby`.
+
+Wait until typing pauses before each request. [`SearchController`](#a-search-box) does all of this.
 
 ### Nearby search
 
@@ -33,6 +66,19 @@ val fuel = Remaply.search.nearby(LatLon(-18.1416, 178.4419), listOf("gas_station
 let fuel = try await RemaplySDK.nearby(coordinate, categories: ["gas_station"], radiusMeters: 2000)
 ```
 
+The radius is at most 150 km and the limit 50. In an area instead of around a point ("pharmacies in
+Labasa"), with the `id` of a place that `isArea`:
+
+```kotlin
+val pharmacies = Remaply.search.nearbyInArea(labasa.id, listOf("pharmacy"))
+```
+
+```swift
+let pharmacies = try await RemaplySDK.nearby(inArea: labasa.id, categories: ["pharmacy"])
+```
+
+`Remaply.search.categories()` / `RemaplySDK.categories()` gives every category code with its name and
+number of places, and the other names the API takes (`fuel` for `fueling_station`).
 `NearbyCategories.all` lists ready-made categories (restaurants, cafes, hotels, ATMs, gas stations,
 pharmacies, health).
 
@@ -52,8 +98,40 @@ TextField(value = state.text, onValueChange = search::setText)
 RemaplyMap(onCameraIdle = { search.setMapCenter(it.center) })
 ```
 
+To show suggestions while the user types, create it with `suggestions = true` (scope
+`autocomplete`):
+
+```kotlin
+val search = remember { Remaply.createSearchController(limit = 8, suggestions = true) }
+
+// state.mode == SearchMode.SUGGEST: show state.suggestions. On a tap:
+search.pick(suggestion)?.let { place -> show(place) }   // a category is searched by the controller
+// The keyboard's search key searches the text itself:
+search.submit()
+// state.mode SEARCH or NEARBY: show state.results
+```
+
 In Swift, observe it with `controller.watch { state in ... }` and cancel the returned watcher when
 done.
+
+### Area outlines
+
+When the user picks a province or an island, outline it on the map and fit it on screen. The map
+draws the outline from its tiles, by the area's id; `areaOutline` gives the box of the whole area:
+
+```kotlin
+RemaplyMap(areaOutlineId = selected?.takeIf { it.isArea }?.id, focus = focus)
+
+Remaply.search.areaOutline(place.id)?.bounds?.let { focus = MapFocus.Area(it) }
+```
+
+```swift
+RemaplyMapView(focus: focus, areaOutlineId: selected.flatMap { $0.isArea ? $0.id : nil })
+
+if let bounds = try await RemaplySDK.areaOutline(place.id)?.bounds { focus = MapFocus.Area(bounds: bounds) }
+```
+
+It is null for an area known only by a point, which is most towns and villages: show those as a pin.
 
 ## Routes
 
@@ -99,6 +177,7 @@ filling a point from a map tap. Create it with `Remaply.createDirectionsControll
 | `invalid_api_key` | The key does not exist or was revoked |
 | `api_key_restricted` | The key is restricted to other apps |
 | `scope_not_allowed` | The key lacks the scope for this call |
+| `area_not_found` | No area has this id (the search data was rebuilt) |
 | `route_not_found` | No road connects the points for this profile |
 | `point_not_on_road` | A point is too far from a road |
 | `route_too_long` | Too long for this profile |

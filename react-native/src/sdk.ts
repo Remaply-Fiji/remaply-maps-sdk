@@ -3,16 +3,20 @@
 
 import { toRemaplyError } from './errors';
 import {
+  autocompleteRequest,
+  nearbyInAreaRequest,
   nearbyRequest,
   parseList,
   routeRequest,
   searchRequest,
+  type AutocompleteOptions,
+  type NearbyInAreaOptions,
   type NearbyOptions,
   type RouteOptions,
   type SearchOptions,
 } from './requests';
 import NativeRemaplyMaps from './specs/NativeRemaplyMaps';
-import type { LatLon, Place, Route } from './types';
+import type { AreaOutline, LatLon, Place, PlaceCategories, Route, Suggestion } from './types';
 
 const SEARCH_FAILED = 'Search failed. Please try again.';
 const DIRECTIONS_FAILED = 'Could not get directions. Please try again.';
@@ -52,6 +56,73 @@ export async function search(query: string, options?: SearchOptions): Promise<Pl
   if (JSON.parse(request).query === '') return [];
   try {
     return parseList<Place>(await NativeRemaplyMaps.search(request));
+  } catch (e) {
+    throw toRemaplyError(e, SEARCH_FAILED);
+  }
+}
+
+/**
+ * Suggestions while the user types: categories to search ("Japanese restaurant", "Pharmacy in
+ * Labasa"), then places. `useAutocomplete()` calls it when typing pauses. The key needs the
+ * `autocomplete` scope.
+ *
+ * ```ts
+ * // When a suggestion is tapped:
+ * if (s.place) show(s.place);
+ * else if (s.category && s.area) await nearbyInArea(s.area, { categories: [s.category] });
+ * else if (s.category) await nearby(mapCenter, { categories: [s.category], radiusM: 20_000 });
+ * ```
+ */
+export async function autocomplete(
+  query: string,
+  options?: AutocompleteOptions
+): Promise<Suggestion[]> {
+  const request = autocompleteRequest(query, options);
+  if (query.trim() === '') return [];
+  try {
+    return parseList<Suggestion>(await NativeRemaplyMaps.autocomplete(request));
+  } catch (e) {
+    throw toRemaplyError(e, SEARCH_FAILED);
+  }
+}
+
+/**
+ * Places in an area ("pharmacies in Labasa"): `areaId` is the `id` of an area (`isArea(place)`) or the
+ * `area` of a suggestion. Rejects with `area_not_found` for an unknown area. The key needs the
+ * `geocode` scope.
+ */
+export async function nearbyInArea(
+  areaId: string,
+  options?: NearbyInAreaOptions
+): Promise<Place[]> {
+  const request = nearbyInAreaRequest(areaId, options);
+  try {
+    return parseList<Place>(await NativeRemaplyMaps.nearby(request));
+  } catch (e) {
+    throw toRemaplyError(e, SEARCH_FAILED);
+  }
+}
+
+/**
+ * The categories nearby search takes, most places first, and their other names. The key needs the
+ * `search` scope.
+ */
+export async function categories(): Promise<PlaceCategories> {
+  try {
+    return JSON.parse(await NativeRemaplyMaps.categories()) as PlaceCategories;
+  } catch (e) {
+    throw toRemaplyError(e, SEARCH_FAILED);
+  }
+}
+
+/**
+ * The boundary of an area, to fit it on screen with `outlineBounds()`; the map draws it itself
+ * (`areaOutlineId`). Null when it has none: most towns and villages are known only by a point. The
+ * key needs the `search` scope.
+ */
+export async function areaOutline(areaId: string): Promise<AreaOutline | null> {
+  try {
+    return JSON.parse(await NativeRemaplyMaps.areaOutline(areaId)) as AreaOutline | null;
   } catch (e) {
     throw toRemaplyError(e, SEARCH_FAILED);
   }

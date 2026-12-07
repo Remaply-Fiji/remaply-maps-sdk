@@ -40,6 +40,18 @@ public final class RNRemaplyMapsImpl: NSObject {
         RemaplyBridge.shared.nearby(request: request, callback: Callback(resolve, reject))
     }
 
+    @objc public static func autocomplete(_ request: String, resolve: @escaping (String) -> Void, reject: @escaping (String, String) -> Void) {
+        RemaplyBridge.shared.autocomplete(request: request, callback: Callback(resolve, reject))
+    }
+
+    @objc public static func categories(resolve: @escaping (String) -> Void, reject: @escaping (String, String) -> Void) {
+        RemaplyBridge.shared.categories(callback: Callback(resolve, reject))
+    }
+
+    @objc public static func areaOutline(_ areaId: String, resolve: @escaping (String) -> Void, reject: @escaping (String, String) -> Void) {
+        RemaplyBridge.shared.areaOutline(areaId: areaId, callback: Callback(resolve, reject))
+    }
+
     @objc public static func route(_ request: String, resolve: @escaping (String) -> Void, reject: @escaping (String, String) -> Void) {
         RemaplyBridge.shared.route(request: request, callback: Callback(resolve, reject))
     }

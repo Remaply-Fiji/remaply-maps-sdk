@@ -9,6 +9,7 @@ Both take the same things:
 |---|---|
 | `markers` | `MapMarker`s: pins, or rings for a route's start and stops |
 | `routes` | `MapRoute`s: lines such as routes. The `active` one is blue, the others grey behind it |
+| `areaOutlineId` | The id of an area to outline: a province or island (`Place.isArea`) |
 | `puck` | `MapPuck`: the user's position, as a dot or (with a bearing) an arrow |
 | `showUserLocation` / `showsUserLocation` | Draw the device's position as a dot, when the app has location permission |
 | `focus` | `MapFocus`: move the camera |
@@ -60,6 +61,16 @@ RemaplyMapView(
 ```
 
 Route lines are drawn under the map's labels, so street names stay readable.
+
+## Area outlines
+
+`areaOutlineId` draws the boundary of one area, such as a province or island the user searched for: a
+light red fill and a dashed border, under the labels. It comes from the map's tiles, so the coast is
+as detailed as the zoom. To also fit the area on screen, see
+[Area outlines](search-and-directions.md#area-outlines) in Search.
+
+On your own MapLibre map with the Remaply style, call `style.setAreaOutline(areaId)` (Android and iOS)
+when the style has loaded and whenever the area changes.
 
 ## The camera
 

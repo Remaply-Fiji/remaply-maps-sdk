@@ -24,8 +24,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,7 +46,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.remaply.maps.Remaply
 import com.remaply.maps.compose.RemaplyMap
@@ -54,6 +62,8 @@ import com.remaply.maps.geo.LatLon
 import com.remaply.maps.map.MapFocus
 import com.remaply.maps.map.MapMarker
 import com.remaply.maps.search.Place
+import com.remaply.maps.search.SearchMode
+import kotlinx.coroutines.CancellationException
 
 /**
  * The Remaply Maps SDK in one screen: the map, place search, and navigation to the picked place.
@@ -90,14 +100,35 @@ private fun SampleScreen() {
     }
     val myLocation = rememberDeviceLocation(permissionAsked)
 
-    // Search as you type, from the SDK. Closed when the screen goes away.
-    val search = remember { Remaply.createSearchController(8) }
+    // Suggestions as you type (categories and places), from the SDK. Closed when the screen goes away.
+    val search = remember { Remaply.createSearchController(limit = 8, suggestions = true) }
     DisposableEffect(search) { onDispose { search.close() } }
     val results by search.state.collectAsState()
 
     var selected by remember { mutableStateOf<Place?>(null) }
     var focus by remember { mutableStateOf<MapFocus?>(null) }
-    var center by remember { mutableStateOf<LatLon?>(null) }
+
+    val focusManager = LocalFocusManager.current
+    fun select(place: Place) {
+        focusManager.clearFocus() // Closes the keyboard.
+        selected = place
+        // An area further out, until its outline says how large it is.
+        focus = MapFocus.Point(place.location, if (place.isArea) 10.0 else null)
+    }
+
+    // A province or island: fit all of it on screen. The map draws the outline itself (areaOutlineId).
+    val area = selected?.takeIf { it.isArea }
+    LaunchedEffect(area) {
+        if (area == null) return@LaunchedEffect
+        val outline = try {
+            Remaply.search.areaOutline(area.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null // The area stays a pin.
+        }
+        outline?.bounds?.let { focus = MapFocus.Area(it) }
+    }
 
     Box(Modifier.fillMaxSize()) {
         RemaplyMap(
@@ -105,11 +136,9 @@ private fun SampleScreen() {
             markers = (selected?.let { listOf(it) } ?: results.results).map { MapMarker(it.id, it.location, it.name, active = it.id == selected?.id) },
             showUserLocation = true,
             focus = focus,
-            onMarkerClick = { id -> results.results.firstOrNull { it.id == id }?.let { selected = it; focus = MapFocus.Point(it.location) } },
-            onCameraIdle = { camera ->
-                center = camera.center
-                search.setMapCenter(camera.center)
-            },
+            areaOutlineId = area?.id,
+            onMarkerClick = { id -> results.results.firstOrNull { it.id == id }?.let(::select) },
+            onCameraIdle = { camera -> search.setMapCenter(camera.center) },
         )
 
         Column(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp)) {
@@ -119,15 +148,43 @@ private fun SampleScreen() {
                     onValueChange = { selected = null; search.setText(it) },
                     placeholder = { Text("Search places") },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { search.submit() }),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (selected == null && results.results.isNotEmpty()) {
+            if (selected == null && results.suggestions.isNotEmpty()) {
+                Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 4.dp, modifier = Modifier.padding(top = 8.dp)) {
+                    LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                        items(results.suggestions) { suggestion ->
+                            // A category is searched by the controller; a place is ours to show.
+                            Column(Modifier.fillMaxWidth().clickable { search.pick(suggestion)?.let(::select) }.padding(16.dp)) {
+                                Text(
+                                    buildAnnotatedString {
+                                        suggestion.parts.forEach { part ->
+                                            if (part.isMatch) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(part.text) } else append(part.text)
+                                        }
+                                    },
+                                )
+                                val place = suggestion.place
+                                Text(
+                                    when {
+                                        place != null -> listOf(place.formattedCategory, place.formattedAddress).filter { it.isNotEmpty() }.joinToString(" · ")
+                                        suggestion.area != null -> "Search in this area"
+                                        else -> "Search nearby"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (selected == null && results.mode != SearchMode.SUGGEST && results.results.isNotEmpty()) {
                 Surface(shape = RoundedCornerShape(16.dp), shadowElevation = 4.dp, modifier = Modifier.padding(top = 8.dp)) {
                     LazyColumn(Modifier.heightIn(max = 280.dp)) {
                         itemsIndexed(results.results) { _, place ->
                             Column(
-                                Modifier.fillMaxWidth().clickable { selected = place; focus = MapFocus.Point(place.location) }.padding(16.dp),
+                                Modifier.fillMaxWidth().clickable { select(place) }.padding(16.dp),
                             ) {
                                 Text(place.name, fontWeight = FontWeight.SemiBold)
                                 Text(place.formattedAddress, style = MaterialTheme.typography.bodySmall)

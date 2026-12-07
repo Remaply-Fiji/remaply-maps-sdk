@@ -3,9 +3,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RemaplyError } from './errors';
-import type { RouteOptions, SearchOptions } from './requests';
-import { route, search } from './sdk';
-import type { LatLon, Place, Route } from './types';
+import type { AutocompleteOptions, RouteOptions, SearchOptions } from './requests';
+import { autocomplete, route, search } from './sdk';
+import type { LatLon, Place, Route, Suggestion } from './types';
 
 export interface SearchResult {
   results: Place[];
@@ -29,10 +29,57 @@ export function useSearch(
   query: string,
   options: SearchOptions & { debounceMs?: number } = {}
 ): SearchResult {
-  const { debounceMs = 250, limit } = options;
-  const near = useRef(options.near);
-  near.current = options.near;
-  const [state, setState] = useState<SearchResult>({ results: [], isLoading: false, error: null });
+  const { debounceMs, near, ...filter } = options;
+  return useTyped(query, debounceMs, JSON.stringify(filter), (text) =>
+    search(text, { ...filter, near })
+  );
+}
+
+export interface AutocompleteResult {
+  suggestions: Suggestion[];
+  isLoading: boolean;
+  /** Null when the last request worked. Show `error.message`. */
+  error: RemaplyError | null;
+}
+
+/**
+ * Suggestions (categories and places) as the user types; debounced like `useSearch`. The key needs
+ * the `autocomplete` scope. See `autocomplete()` for what to do when one is tapped.
+ *
+ * ```tsx
+ * const { suggestions } = useAutocomplete(query, { near: mapCenter });
+ * ```
+ *
+ * `near` is read when the query changes, so moving the map does not ask again.
+ */
+export function useAutocomplete(
+  query: string,
+  options: AutocompleteOptions & { debounceMs?: number } = {}
+): AutocompleteResult {
+  const { debounceMs, near, ...filter } = options;
+  const { results, isLoading, error } = useTyped(
+    query,
+    debounceMs,
+    JSON.stringify(filter),
+    (text) => autocomplete(text, { ...filter, near })
+  );
+  return { suggestions: results, isLoading, error };
+}
+
+/** `request` for `query` once typing pauses, and again when `key` changes. The latest `request` is used. */
+function useTyped<T>(
+  query: string,
+  debounceMs: number = 250,
+  key: string,
+  request: (text: string) => Promise<T[]>
+): { results: T[]; isLoading: boolean; error: RemaplyError | null } {
+  const latest = useRef(request);
+  latest.current = request;
+  const [state, setState] = useState<{
+    results: T[];
+    isLoading: boolean;
+    error: RemaplyError | null;
+  }>({ results: [], isLoading: false, error: null });
 
   useEffect(() => {
     const text = query.trim();
@@ -44,7 +91,8 @@ export function useSearch(
     // Loading from the first key press, so "no results" does not flash during the debounce.
     setState((s) => ({ ...s, isLoading: true, error: null }));
     const timer = setTimeout(() => {
-      search(text, { near: near.current, limit })
+      latest
+        .current(text)
         .then((results) => current && setState({ results, isLoading: false, error: null }))
         .catch(
           (e: unknown) =>
@@ -60,7 +108,7 @@ export function useSearch(
       current = false;
       clearTimeout(timer);
     };
-  }, [query, limit, debounceMs]);
+  }, [query, key, debounceMs]);
 
   return state;
 }

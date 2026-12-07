@@ -4,7 +4,7 @@
 // Helpers as in the web package and the native SDK (core/.../util/Format.kt), so the React Native
 // apps show the same text.
 
-import type { LatLon, Place, Route } from './types';
+import type { LatLon, Place, Route, Suggestion } from './types';
 
 /** `12 Victoria Parade, Suva, Fiji`. */
 export function formatAddress(place: Pick<Place, 'address'>): string {
@@ -17,6 +17,31 @@ export function formatAddress(place: Pick<Place, 'address'>): string {
   return [street, area, a.country ?? a.country_code]
     .filter((s): s is string => !!s && s.trim() !== '')
     .join(', ');
+}
+
+/** True for an area (a province, an island, a town): the map can outline it by its `id`. */
+export function isArea(place: Pick<Place, 'type'>): boolean {
+  return place.type === 'administrative_area';
+}
+
+/**
+ * A suggestion's text cut at its `highlight`, to show the matching parts in bold. Ranges that are
+ * out of order, overlapping or outside the text are ignored.
+ */
+export function splitHighlight(
+  suggestion: Pick<Suggestion, 'text' | 'highlight'>
+): Array<{ text: string; match: boolean }> {
+  const { text, highlight } = suggestion;
+  const parts: Array<{ text: string; match: boolean }> = [];
+  let at = 0;
+  for (const [start, end] of highlight) {
+    if (start < at || end <= start || end > text.length) continue;
+    if (start > at) parts.push({ text: text.slice(at, start), match: false });
+    parts.push({ text: text.slice(start, end), match: true });
+    at = end;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at), match: false });
+  return parts;
 }
 
 /** `fast_food` → `Fast food`. */

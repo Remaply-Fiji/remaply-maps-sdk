@@ -110,6 +110,9 @@ static double RNRemaplyNumber(NSDictionary *event, NSString *key)
   if (previous.routesJson != next.routesJson) {
     _host.routesJson = RNRemaplyString(next.routesJson);
   }
+  if (previous.areaOutlineId != next.areaOutlineId) {
+    _host.areaOutlineId = RNRemaplyString(next.areaOutlineId);
+  }
   _host.showsUserLocation = next.showsUserLocation;
   _host.initialLat = next.initialLat;
   _host.initialLon = next.initialLon;

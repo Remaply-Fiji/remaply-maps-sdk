@@ -22,16 +22,24 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
   RemaplyMapView,
   RemaplyNavigationView,
+  areaOutline,
   formatAddress,
   formatCategory,
   formatDistance,
+  isArea,
   isConfigured,
+  nearby,
+  nearbyInArea,
+  outlineBounds,
   requestLocationPermission,
-  useSearch,
+  search,
+  splitHighlight,
+  useAutocomplete,
   type LatLon,
   type NavigationProgress,
   type Place,
   type RemaplyMapViewHandle,
+  type Suggestion,
 } from '@remaply/maps-react-native';
 
 /** Suva, for simulated drives without a location. */
@@ -58,7 +66,13 @@ function SampleScreen() {
   const [selected, setSelected] = useState<Place | null>(null);
   const [trip, setTrip] = useState<Trip | null>(null);
   const [progress, setProgress] = useState<NavigationProgress | null>(null);
-  const { results, isLoading, error } = useSearch(query, { near: center });
+  // Results of a picked category or a submitted text; null while typing, when suggestions show.
+  const [found, setFound] = useState<Place[] | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const { suggestions, isLoading, error } = useAutocomplete(query, { near: center, limit: 8 });
+  const results = found ?? suggestions.flatMap((s) => (s.place ? [s.place] : []));
+  // The last request or pick, so a slow answer does not replace a newer one.
+  const latest = useRef(0);
 
   useEffect(() => {
     // For the blue dot. The navigation screen asks by itself.
@@ -68,7 +82,37 @@ function SampleScreen() {
   const select = (place: Place) => {
     Keyboard.dismiss();
     setSelected(place);
-    map.current?.flyTo(place.location, 16);
+    const request = ++latest.current;
+    // An area further out, until its outline says how large it is.
+    map.current?.flyTo(place.location, isArea(place) ? 10 : 16);
+    if (!isArea(place)) return;
+    areaOutline(place.id)
+      .then((outline) => {
+        const bounds = outline && outlineBounds(outline);
+        if (bounds && request === latest.current) map.current?.fitBounds(bounds);
+      })
+      .catch(() => {}); // The area stays a pin.
+  };
+
+  const load = (places: Promise<Place[]>) => {
+    Keyboard.dismiss();
+    const request = ++latest.current;
+    setFailure(null);
+    places
+      .then((list) => {
+        if (request !== latest.current) return;
+        setFound(list);
+        if (list.length === 0) setFailure('No results.');
+      })
+      .catch((e: Error) => request === latest.current && setFailure(e.message));
+  };
+
+  // A category is searched, in its area or around the map centre; a place is shown.
+  const pick = ({ place, category, area }: Suggestion) => {
+    if (place) select(place);
+    else if (category && area) load(nearbyInArea(area, { categories: [category] }));
+    else if (category)
+      load(nearby(center ?? SUVA, { categories: [category], radiusM: 20_000 }));
   };
 
   if (trip) {
@@ -106,6 +150,8 @@ function SampleScreen() {
         ref={map}
         style={StyleSheet.absoluteFill}
         showsUserLocation
+        // A province or island: the map draws its outline.
+        areaOutlineId={selected && isArea(selected) ? selected.id : null}
         markers={shown.map((place) => ({
           id: place.id,
           location: place.location,
@@ -125,9 +171,14 @@ function SampleScreen() {
           placeholder="Search places"
           value={query}
           onChangeText={(text) => {
+            latest.current++;
             setQuery(text);
             setSelected(null);
+            setFound(null);
+            setFailure(null);
           }}
+          returnKeyType="search"
+          onSubmitEditing={() => load(search(query, { near: center }))}
           autoCorrect={false}
           clearButtonMode="while-editing"
         />
@@ -136,14 +187,44 @@ function SampleScreen() {
             Set REMAPLY_API_KEY (see samples/react-native/README.md) to show the map.
           </Text>
         ) : null}
-        {error ? <Text style={styles.message}>{error.message}</Text> : null}
-        {!selected && query.trim() !== '' && (results.length > 0 || isLoading) ? (
+        {failure || (error && !found) ? (
+          <Text style={styles.message}>{failure ?? error?.message}</Text>
+        ) : null}
+        {!selected && !found && query.trim() !== '' && (suggestions.length > 0 || isLoading) ? (
           <FlatList
             style={styles.results}
             keyboardShouldPersistTaps="handled"
-            data={results}
-            keyExtractor={(place) => place.id}
+            data={suggestions}
+            keyExtractor={(s) => s.place?.id ?? `${s.category}:${s.area}`}
             ListEmptyComponent={<Text style={styles.row}>Searching…</Text>}
+            renderItem={({ item }) => (
+              <Pressable style={styles.row} onPress={() => pick(item)}>
+                <Text style={styles.suggestion}>
+                  {splitHighlight(item).map((part, i) => (
+                    <Text key={i} style={part.match ? styles.match : undefined}>
+                      {part.text}
+                    </Text>
+                  ))}
+                </Text>
+                <Text style={styles.subtitle} numberOfLines={1}>
+                  {item.place
+                    ? [formatCategory(item.place.category), formatAddress(item.place)]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : item.area
+                      ? 'Search in this area'
+                      : 'Search nearby'}
+                </Text>
+              </Pressable>
+            )}
+          />
+        ) : null}
+        {!selected && found && found.length > 0 ? (
+          <FlatList
+            style={styles.results}
+            keyboardShouldPersistTaps="handled"
+            data={found}
+            keyExtractor={(place) => place.id}
             renderItem={({ item }) => (
               <Pressable style={styles.row} onPress={() => select(item)}>
                 <Text style={styles.title}>{item.name}</Text>
@@ -203,6 +284,8 @@ const styles = StyleSheet.create({
   results: { maxHeight: 320, borderRadius: 14, backgroundColor: 'white', elevation: 4 },
   row: { paddingHorizontal: 14, paddingVertical: 10 },
   title: { fontSize: 16, fontWeight: '600' },
+  suggestion: { fontSize: 16 },
+  match: { fontWeight: '700' },
   subtitle: { color: '#5f6670', marginTop: 2 },
   message: { padding: 12, borderRadius: 12, backgroundColor: '#333', color: 'white' },
   card: {

@@ -15,10 +15,16 @@ export interface Spec extends TurboModule {
   isConfigured(): boolean;
   /** Use `apiKey` (and another API, when `apiBaseUrl` is not empty). Rejects an invalid URL. */
   configure(apiKey: string, apiBaseUrl: string): Promise<void>;
-  /** `{query, near?, limit?}` → `[Place]`. */
+  /** `{query, near?, limit?, area?, categories?, radius_m?, country?}` → `[Place]`. */
   search(requestJson: string): Promise<string>;
-  /** `{near, categories?, radius_m?, limit?}` → `[Place]`. */
+  /** `{near, categories?, radius_m?, limit?}` or `{area, near?, categories?, limit?}` → `[Place]`. */
   nearby(requestJson: string): Promise<string>;
+  /** `{query, near?, country?, limit?}` → `[Suggestion]`. */
+  autocomplete(requestJson: string): Promise<string>;
+  /** → `PlaceCategories`. */
+  categories(): Promise<string>;
+  /** → `AreaOutline`, or `null`. */
+  areaOutline(areaId: string): Promise<string>;
   /** `{points, profile?, alternatives?}` → `[Route]`. */
   route(requestJson: string): Promise<string>;
   /** Asks for "when in use" location permission; resolves whether it is granted. */

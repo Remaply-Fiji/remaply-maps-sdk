@@ -22,6 +22,8 @@ struct SampleScreen: View {
     }
 
     @State private var query = ""
+    @FocusState private var typing: Bool
+    @State private var suggestions: [Suggestion] = []
     @State private var results: [Place] = []
     @State private var selected: Place?
     @State private var focus: MapFocus?
@@ -38,6 +40,8 @@ struct SampleScreen: View {
                 },
                 showsUserLocation: true,
                 focus: focus,
+                // A province or island: the map draws its outline.
+                areaOutlineId: selected.flatMap { $0.isArea ? $0.id : nil },
                 onMarkerTap: { id in
                     if let place = results.first(where: { $0.id == id }) { select(place) }
                 },
@@ -48,11 +52,27 @@ struct SampleScreen: View {
             VStack(spacing: 8) {
                 TextField("Search places", text: $query)
                     .textFieldStyle(.plain)
+                    .focused($typing)
                     .padding(14)
                     .background(.background, in: RoundedRectangle(cornerRadius: 14))
                     .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
-                    .onChange(of: query) { search($0) }
-                if selected == nil && !results.isEmpty {
+                    .onChange(of: query) { suggest($0) }
+                    .submitLabel(.search)
+                    .onSubmit { let text = query; load { try await RemaplySDK.search(text, near: center) } }
+                if selected == nil && !suggestions.isEmpty {
+                    List(Array(suggestions.enumerated()), id: \.offset) { _, suggestion in
+                        Button { pick(suggestion) } label: {
+                            VStack(alignment: .leading) {
+                                // What matches the typed text in bold.
+                                suggestion.parts.reduce(Text("")) { $0 + Text($1.text).fontWeight($1.isMatch ? .bold : .regular) }
+                                Text(detail(of: suggestion)).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .listStyle(.plain)
+                    .frame(maxHeight: 280)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                } else if selected == nil && !results.isEmpty {
                     List(results, id: \.id) { place in
                         Button { select(place) } label: {
                             VStack(alignment: .leading) {
@@ -102,24 +122,70 @@ struct SampleScreen: View {
         .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
     }
 
-    private func select(_ place: Place) {
-        selected = place
-        focus = MapFocus.Point(location: place.location, zoom: nil)
+    private func detail(of suggestion: Suggestion) -> String {
+        if let place = suggestion.place {
+            return [place.formattedCategory, place.formattedAddress].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        return suggestion.area != nil ? "Search in this area" : "Search nearby"
     }
 
-    /// Search as the user types, a moment after they stop.
-    private func search(_ text: String) {
+    private func select(_ place: Place) {
+        searchTask?.cancel()
+        typing = false
+        selected = place
+        // An area further out, until its outline says how large it is.
+        focus = MapFocus.Point(location: place.location, zoom: place.isArea ? KotlinDouble(value: 10) : nil)
+        guard place.isArea else { return }
+        Task { @MainActor in
+            // Without an outline (most towns), the area stays a pin.
+            guard let bounds = try? await RemaplySDK.areaOutline(place.id)?.bounds, selected?.id == place.id else { return }
+            focus = MapFocus.Area(bounds: bounds)
+        }
+    }
+
+    /// A category is searched, in its area or around the map centre; a place is shown.
+    private func pick(_ suggestion: Suggestion) {
+        if let place = suggestion.place { return select(place) }
+        guard let category = suggestion.category else { return }
+        load {
+            if let area = suggestion.area { return try await RemaplySDK.nearby(inArea: area, categories: [category]) }
+            guard let center else { return [] }
+            return try await RemaplySDK.nearby(center, categories: [category], radiusMeters: 20_000, limit: 20)
+        }
+    }
+
+    /// Suggestions as the user types, a moment after they stop.
+    private func suggest(_ text: String) {
         selected = nil
         searchTask?.cancel()
-        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { results = []; return }
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { suggestions = []; results = []; return }
         searchTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 300_000_000)
+            try? await Task.sleep(nanoseconds: 250_000_000)
             guard !Task.isCancelled else { return }
             do {
-                results = try await RemaplySDK.search(text, near: center, limit: 8)
+                let found = try await RemaplySDK.autocomplete(text, near: center, limit: 8)
+                guard !Task.isCancelled else { return }
+                suggestions = found
+                results = found.compactMap(\.place)
                 errorMessage = nil
             } catch {
-                errorMessage = RemaplySDK.message(for: error)
+                if !Task.isCancelled { errorMessage = RemaplySDK.message(for: error) }
+            }
+        }
+    }
+
+    /// Results of a search, in place of the suggestions.
+    private func load(_ request: @escaping @MainActor () async throws -> [Place]) {
+        searchTask?.cancel()
+        suggestions = []
+        searchTask = Task { @MainActor in
+            do {
+                let found = try await request()
+                guard !Task.isCancelled else { return }
+                results = found
+                errorMessage = found.isEmpty ? "No results." : nil
+            } catch {
+                if !Task.isCancelled { errorMessage = RemaplySDK.message(for: error) }
             }
         }
     }

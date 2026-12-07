@@ -76,6 +76,24 @@ public class RemaplyMapsModule extends NativeRemaplyMapsSpec {
 
   @ReactMethod
   @Override
+  public void autocomplete(String requestJson, Promise promise) {
+    RemaplyBridge.INSTANCE.autocomplete(requestJson, callback(promise));
+  }
+
+  @ReactMethod
+  @Override
+  public void categories(Promise promise) {
+    RemaplyBridge.INSTANCE.categories(callback(promise));
+  }
+
+  @ReactMethod
+  @Override
+  public void areaOutline(String areaId, Promise promise) {
+    RemaplyBridge.INSTANCE.areaOutline(areaId, callback(promise));
+  }
+
+  @ReactMethod
+  @Override
   public void route(String requestJson, Promise promise) {
     RemaplyBridge.INSTANCE.route(requestJson, callback(promise));
   }

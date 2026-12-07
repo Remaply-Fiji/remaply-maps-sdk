@@ -6,6 +6,53 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+### Added
+
+Android, iOS and React Native (MAP-530); the web package has the same in web-0.5.0:
+
+- **Area outlines.** Search a province or an island and show its boundary on the map, as in Remaply's
+  web app: `areaOutlineId` on the map views, and `setAreaOutline` for your own MapLibre map.
+  `areaOutline()` gives the box to fit the area on screen, in one piece across the antimeridian
+  (Taveuni). `isArea` tells an area from a place.
+- **Suggestions while typing**, from `/v1/autocomplete`: categories ("Pharmacy in Labasa") and places,
+  with the matching text to show in bold. `autocomplete()`; `createSearchController(limit, suggestions =
+  true)` with `pick()` and `submit()` on Android and iOS; `useAutocomplete()` in React Native. The API
+  key needs the new **`autocomplete`** scope.
+- **Search in an area**: `nearbyInArea()` (Swift: `nearby(inArea:categories:)`), and `area`,
+  `categories`, `radiusM` and `country` filters for text search (`SearchFilter` on Android and iOS).
+- `categories()`: every category code with its name, and the other names the API takes.
+
+Fitting an area, search in an area and `categories()` need a Remaply API with `/v1/areas/{id}/outline`
+and `/v1/categories`. On an older one `areaOutline()` gives null; the outline itself is still drawn.
+
+### Changed
+
+- Nearby search takes a radius of up to 150 km (was 5 km) and up to 50 results (was 20). The defaults
+  are the same. `SearchController` looks for a category within 20 km of the map centre (was 5 km), as
+  the web app.
+- A missing API key scope is named in the message: `geocode` for nearby search, not `search`.
+
+## [web-0.5.0] - 2026-12-07
+
+### Added
+
+- Web: **area outlines** (MAP-530). `RemaplyMap.setAreaOutline(id)`, or `setAreaOutline(map, id)` on your
+  own MapLibre map, draws the boundary of a province or an island. `areaOutline()` and
+  `outlineBounds()` give the box to fit it on screen; `isArea()` tells an area from a place.
+- Web: **suggestions while typing**: `autocomplete()` and `splitHighlight()`. The API key needs the new
+  **`autocomplete`** scope.
+- Web: `nearbyInArea()`, `categories()`, and `area`, `categories`, `radiusM` and `country` for `search()`.
+
+Fitting an area, search in an area and `categories()` need a Remaply API with `/v1/areas/{id}/outline`
+and `/v1/categories`. On an older one `areaOutline()` gives null; the outline itself is still drawn.
+
+### Changed
+
+- Web: `nearby()` takes a radius of up to 150 km and up to 50 results. The defaults are the same.
+- Web: `searchErrorMessage(error, scope)` names the missing API key scope.
+
 ## [web-0.4.0] - 2026-12-03
 
 ### Added

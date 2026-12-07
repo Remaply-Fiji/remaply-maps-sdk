@@ -27,6 +27,7 @@ public struct RemaplyMapView: View {
     private let follow: Bool
     private let navigating: Bool
     private let insets: UIEdgeInsets
+    private let areaOutlineId: String?
     private let onMapTap: ((LatLon) -> Void)?
     private let onMapLongPress: ((LatLon) -> Void)?
     private let onMarkerTap: ((String) -> Void)?
@@ -50,6 +51,8 @@ public struct RemaplyMapView: View {
     ///   - navigating: navigation mode: building numbers from the navigation zoom, no compass, and the
     ///     attribution moved clear of a speed badge at the bottom left.
     ///   - insets: space covered by your own panels: fitted areas and the follow camera keep clear of it.
+    ///   - areaOutlineId: the id of an area to outline, such as a province or island the user picked
+    ///     (`Place.isArea`). Nil: none. An area known only by a point draws nothing.
     ///   - onCameraIdle: called when the camera stops moving, also once after the map has loaded.
     ///   - onUserGesture: the user moved the map by hand, e.g. to leave a follow camera.
     public init(
@@ -62,6 +65,7 @@ public struct RemaplyMapView: View {
         follow: Bool = false,
         navigating: Bool = false,
         insets: UIEdgeInsets = .zero,
+        areaOutlineId: String? = nil,
         onMapTap: ((LatLon) -> Void)? = nil,
         onMapLongPress: ((LatLon) -> Void)? = nil,
         onMarkerTap: ((String) -> Void)? = nil,
@@ -78,6 +82,7 @@ public struct RemaplyMapView: View {
         self.follow = follow
         self.navigating = navigating
         self.insets = insets
+        self.areaOutlineId = areaOutlineId
         self.onMapTap = onMapTap
         self.onMapLongPress = onMapLongPress
         self.onMarkerTap = onMarkerTap
@@ -98,6 +103,7 @@ public struct RemaplyMapView: View {
                 follow: follow,
                 navigating: navigating,
                 insets: insets,
+                areaOutlineId: areaOutlineId,
                 onMapTap: onMapTap,
                 onMapLongPress: onMapLongPress,
                 onMarkerTap: onMarkerTap,
