@@ -5,9 +5,14 @@ package com.remaply.maps.compose.internal
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PointF
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 
 /** Marker and puck images, drawn in code so the style needs no sprite of its own. */
 internal object MapImages {
@@ -42,35 +47,69 @@ internal object MapImages {
         return bitmap
     }
 
-    /** The navigation puck: a blue disc with a white arrow pointing up (north before rotation). */
+    /**
+     * The navigation puck: a raised blue disc in a white rim with a white arrow pointing up (north
+     * before rotation). Shaded as if lit from above, with a soft shadow and a visible edge, so it
+     * reads as standing on the map rather than painted on it.
+     */
     fun puckArrow(density: Float): Bitmap {
-        val size = 44 * density
+        val size = 52 * density
         val bitmap = Bitmap.createBitmap(size.toInt(), size.toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val c = size / 2
-        canvas.drawCircle(c, c, c - density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 })
-        canvas.drawCircle(c, c, c - 3 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
-        canvas.drawCircle(c, c, c - 6 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PUCK_COLOR })
-        val arrow = Path().apply {
-            moveTo(c, c - 11 * density)
-            lineTo(c + 8 * density, c + 9 * density)
-            lineTo(c, c + 4 * density)
-            lineTo(c - 8 * density, c + 9 * density)
-            close()
+        drawPuckDisc(canvas, c, ringRadius = 20 * density, discRadius = 16.5f * density, density)
+        // A raised chevron: the left face lit, the right face in shade, split along the ridge.
+        val d = density
+        val tip = PointF(c, c - 11 * d)
+        val right = PointF(c + 8.5f * d, c + 9 * d)
+        val notch = PointF(c, c + 4.5f * d)
+        val left = PointF(c - 8.5f * d, c + 9 * d)
+        val outline = Path().apply {
+            moveTo(tip.x, tip.y); lineTo(right.x, right.y); lineTo(notch.x, notch.y); lineTo(left.x, left.y); close()
         }
-        canvas.drawPath(arrow, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        canvas.drawPath(outline, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            setShadowLayer(1.5f * d, 0f, 1f * d, 0x55000000)
+        })
+        canvas.drawPath(
+            Path().apply { moveTo(tip.x, tip.y); lineTo(right.x, right.y); lineTo(notch.x, notch.y); close() },
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ARROW_SHADE },
+        )
         return bitmap
     }
 
-    /** The user's position without a direction: a blue dot with a white ring. */
+    /** The user's position without a direction: the same raised blue dot in a white rim. */
     fun puckDot(density: Float): Bitmap {
-        val size = 24 * density
+        val size = 30 * density
         val bitmap = Bitmap.createBitmap(size.toInt(), size.toInt(), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val c = size / 2
-        canvas.drawCircle(c, c, c - density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33000000 })
-        canvas.drawCircle(c, c, c - 2 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
-        canvas.drawCircle(c, c, c - 5 * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PUCK_COLOR })
+        drawPuckDisc(Canvas(bitmap), size / 2, ringRadius = 11 * density, discRadius = 7.5f * density, density)
         return bitmap
     }
+
+    /** Shadow, edge, rim and disc, centred at ([c], [c]); the same on iOS (`MapImages.swift`). */
+    private fun drawPuckDisc(canvas: Canvas, c: Float, ringRadius: Float, discRadius: Float, density: Float) {
+        // The edge: the rim seen from the side, 1.5 dp below it, casting a soft shadow.
+        canvas.drawCircle(c, c + 1.5f * density, ringRadius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = EDGE_COLOR
+            setShadowLayer(3.5f * density, 0f, 2f * density, 0x66000000)
+        })
+        // The rim, a little darker towards the bottom.
+        canvas.drawCircle(c, c, ringRadius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, c - ringRadius, 0f, c + ringRadius, Color.WHITE, RIM_SHADE, Shader.TileMode.CLAMP)
+        })
+        // The disc, lit from above.
+        canvas.drawCircle(c, c, discRadius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                c, c - discRadius * 0.6f, discRadius * 1.6f,
+                intArrayOf(PUCK_LIGHT, PUCK_COLOR, PUCK_DARK), floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        })
+    }
+
+    private const val PUCK_LIGHT = 0xFF5B9CF2.toInt()
+    private const val PUCK_DARK = 0xFF1557B0.toInt()
+    private const val RIM_SHADE = 0xFFDCE3EC.toInt()
+    private const val EDGE_COLOR = 0xFFAEB9C7.toInt()
+    private const val ARROW_SHADE = 0xFFCFDCEE.toInt()
 }

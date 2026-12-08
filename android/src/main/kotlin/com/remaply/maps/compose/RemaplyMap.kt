@@ -4,6 +4,9 @@
 package com.remaply.maps.compose
 
 import android.graphics.PointF
+import android.os.SystemClock
+import android.view.Choreographer
+import android.view.View
 import android.graphics.RectF
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
@@ -44,6 +47,7 @@ import com.remaply.maps.map.MapPuck
 import com.remaply.maps.map.MapRoute
 import com.remaply.maps.map.MapSettings
 import com.remaply.maps.map.NavigationCamera
+import com.remaply.maps.map.PuckAnimator
 import com.remaply.maps.map.MapStyleState
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -227,6 +231,7 @@ internal fun RemaplyMapView(
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
+            renderer.stopPuckFrames()
             view.onStop()
             view.onDestroy()
         }
@@ -246,6 +251,7 @@ internal fun RemaplyMapView(
     LaunchedEffect(style, markers) { if (style != null) renderer.setMarkers(markers) }
     LaunchedEffect(style, routes) { if (style != null) renderer.setRoutes(routes) }
     LaunchedEffect(style, areaOutlineId) { style?.setAreaOutline(areaOutlineId) }
+    // Before follow: the follow camera glides over the same time as the puck.
     LaunchedEffect(style, puck) { if (style != null) renderer.setPuck(puck) }
     LaunchedEffect(style, navigating) { if (style != null) renderer.setNavigating(navigating, padding) }
     LaunchedEffect(style, padding.toList()) { if (style != null) renderer.setOrnamentPadding(padding) }
@@ -280,6 +286,15 @@ private class MapRenderer(
     private var following = false
     private var lastFocus: MapFocus? = null
     private var navigating = false
+
+    // The puck glides between fixes: each new puck starts a glide, drawn frame by frame.
+    private val puckAnimator = PuckAnimator()
+    private var drawnPuck: MapPuck? = null
+    private var frameScheduled = false
+    private val puckFrame = Choreographer.FrameCallback {
+        frameScheduled = false
+        drawPuckFrame()
+    }
 
     init {
         mapView.getMapAsync { map ->
@@ -336,7 +351,34 @@ private class MapRenderer(
         source(ROUTES)?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
+    /** Glide the puck to [puck]: see [PuckAnimator]. Frames are drawn only while it moves. */
     fun setPuck(puck: MapPuck?) {
+        puckAnimator.update(puck, SystemClock.uptimeMillis())
+        drawPuckFrame()
+    }
+
+    fun stopPuckFrames() {
+        Choreographer.getInstance().removeFrameCallback(puckFrame)
+        frameScheduled = false
+    }
+
+    private fun drawPuckFrame() {
+        val now = SystemClock.uptimeMillis()
+        // Not on screen (in the background while navigating, or a hidden map): no frames, the
+        // puck goes straight to the latest fix.
+        val visible = mapView.isAttachedToWindow && mapView.windowVisibility == View.VISIBLE
+        val puck = if (visible) puckAnimator.puckAt(now) else puckAnimator.target
+        if (puck != drawnPuck) {
+            drawnPuck = puck
+            drawPuck(puck)
+        }
+        if (visible && puckAnimator.isAnimating(now) && !frameScheduled) {
+            frameScheduled = true
+            Choreographer.getInstance().postFrameCallback(puckFrame)
+        }
+    }
+
+    private fun drawPuck(puck: MapPuck?) {
         val features = listOfNotNull(
             puck?.let {
                 Feature.fromGeometry(Point.fromLngLat(it.location.lon, it.location.lat)).apply {
@@ -431,8 +473,10 @@ private class MapRenderer(
             .bearing(if (puck.bearing >= 0) puck.bearing else map.cameraPosition.bearing)
             .padding(padding[0].toDouble(), top, padding[2].toDouble(), padding[3].toDouble())
             .build()
-        // Linear over about one fix interval, so the camera glides between fixes.
-        map.easeCamera(CameraUpdateFactory.newCameraPosition(position), if (first) FLY_MS else FOLLOW_MS, false)
+        // Linear and as long as the puck's glide, so the two move together and the puck stays
+        // still on screen. A puck that jumped (a reroute) still gets a short camera glide.
+        val glideMs = puckAnimator.durationMs.toInt().takeIf { it > 0 } ?: FOLLOW_MS
+        map.easeCamera(CameraUpdateFactory.newCameraPosition(position), if (first) FLY_MS else glideMs, false)
     }
 
     private fun handleClick(map: MapLibreMap, latLng: LatLng): Boolean {
@@ -515,8 +559,10 @@ private class MapRenderer(
             SymbolLayer(PUCK_LAYER, PUCK).withProperties(
                 PropertyFactory.iconImage(get("image")),
                 PropertyFactory.iconRotate(get("bearing")),
+                // Turned with the map, so the arrow points along the road, but facing the screen when
+                // the map is tilted, so the puck stands up instead of lying flat on the road.
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
             ),
