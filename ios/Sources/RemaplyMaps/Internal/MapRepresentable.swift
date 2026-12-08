@@ -75,6 +75,18 @@ struct MapRepresentable: UIViewRepresentable {
         private var appliedMarkers: [MapMarker] = []
         private var appliedRoutes: [MapRoute] = []
         private var appliedPuck: MapPuck?
+        // The puck glides between fixes (see `PuckAnimator`), drawn by a display link while it moves.
+        private let puckAnimator = PuckAnimator(
+            minDurationMs: PuckAnimator.companion.MIN_DURATION_MS,
+            maxDurationMs: PuckAnimator.companion.MAX_DURATION_MS,
+            snapDistanceM: PuckAnimator.companion.SNAP_DISTANCE_M,
+            snapTurnDeg: PuckAnimator.companion.SNAP_TURN_DEG
+        )
+        private var drawnPuck: MapPuck?
+        private var puckNeedsDraw = true
+        private var displayLink: CADisplayLink?
+
+        deinit { displayLink?.invalidate() }
         private var appliedAreaOutlineId: String?
         private var appliedNavigating: Bool?
 
@@ -105,7 +117,10 @@ struct MapRepresentable: UIViewRepresentable {
         private func apply(_ props: MapRepresentable, to view: MLNMapView) {
             if props.markers != appliedMarkers { setMarkers(props.markers); appliedMarkers = props.markers }
             if props.routes != appliedRoutes { setRoutes(props.routes); appliedRoutes = props.routes }
-            if props.puck != appliedPuck { setPuck(props.puck); appliedPuck = props.puck }
+            // For a new puck, the length of its glide; for the same one, what is left of it.
+            let glideMs = puckAnimator.update(puck: props.puck, nowMs: Self.nowMs())
+            let puckChanged = props.puck != appliedPuck
+            if puckChanged { appliedPuck = props.puck; drawPuckFrame() }
             if props.areaOutlineId != appliedAreaOutlineId {
                 view.style?.setAreaOutline(props.areaOutlineId)
                 appliedAreaOutlineId = props.areaOutlineId
@@ -118,12 +133,16 @@ struct MapRepresentable: UIViewRepresentable {
                 appliedNavigating = props.navigating
             }
             let insetsChanged = props.insets != lastInsets
-            if insetsChanged || following != (props.follow && props.puck != nil) {
+            let followChanged = following != (props.follow && props.puck != nil)
+            if insetsChanged || followChanged {
                 lastInsets = props.insets
                 view.setContentInset(contentInset(props, view), animated: false, completionHandler: nil)
                 view.compassViewMargins = CGPoint(x: 8, y: 8)
             }
-            follow(props.follow ? props.puck : nil, in: view)
+            // Only for a new fix or a new layout: another update would restart the camera's glide.
+            if puckChanged || insetsChanged || followChanged {
+                follow(props.follow ? props.puck : nil, glideMs: glideMs, in: view)
+            }
             if let focus = props.focus {
                 // A point is flown to once; an area is fitted again when the panels change size. A
                 // new inset also cancels a fly-to still running (a card appears with the place it
@@ -175,7 +194,8 @@ struct MapRepresentable: UIViewRepresentable {
             }
         }
 
-        private func follow(_ puck: MapPuck?, in view: MLNMapView) {
+        /// Keep the camera on `puck`, gliding over `glideMs` like the puck; nil leaves the follow camera.
+        private func follow(_ puck: MapPuck?, glideMs: Int64, in view: MLNMapView) {
             guard let puck else {
                 if following {
                     following = false
@@ -198,8 +218,10 @@ struct MapRepresentable: UIViewRepresentable {
                 pitch: Self.followPitch,
                 heading: heading
             )
-            // Linear over about one fix interval, so the camera glides between fixes.
-            view.setCamera(camera, withDuration: first ? 0.8 : 1.0, animationTimingFunction: CAMediaTimingFunction(name: first ? .easeInEaseOut : .linear))
+            // Linear and as long as the puck's glide, so the two move together and the puck stays
+            // still on screen. A puck that jumped (a reroute) still gets a short camera glide.
+            let glide = glideMs > 0 ? Double(glideMs) / 1000 : 1.0
+            view.setCamera(camera, withDuration: first ? 0.8 : glide, animationTimingFunction: CAMediaTimingFunction(name: first ? .easeInEaseOut : .linear))
         }
 
         // MARK: Sources and layers
@@ -231,7 +253,29 @@ struct MapRepresentable: UIViewRepresentable {
             source(Ids.routes)?.shape = MLNShapeCollectionFeature(shapes: features)
         }
 
-        private func setPuck(_ puck: MapPuck?) {
+        private static func nowMs() -> Int64 { Int64(CACurrentMediaTime() * 1000) }
+
+        /// Draw the puck where its glide is now, and keep the display link running while it moves.
+        fileprivate func drawPuckFrame() {
+            let now = Self.nowMs()
+            // Not on screen: no frames, the puck goes straight to the latest fix.
+            let visible = mapView?.window != nil
+            let puck = visible ? puckAnimator.puckAt(nowMs: now) : puckAnimator.target
+            if puckNeedsDraw || puck != drawnPuck {
+                puckNeedsDraw = false
+                drawnPuck = puck
+                drawPuck(puck)
+            }
+            let moving = visible && puckAnimator.isAnimating(nowMs: now)
+            if moving && displayLink == nil {
+                let link = CADisplayLink(target: DisplayLinkTarget(self), selector: #selector(DisplayLinkTarget.tick))
+                link.add(to: .main, forMode: .common)
+                displayLink = link
+            }
+            displayLink?.isPaused = !moving
+        }
+
+        private func drawPuck(_ puck: MapPuck?) {
             var features: [MLNPointFeature] = []
             if let puck {
                 let feature = MLNPointFeature()
@@ -316,6 +360,7 @@ struct MapRepresentable: UIViewRepresentable {
             appliedMarkers = []
             appliedRoutes = []
             appliedPuck = nil
+            puckNeedsDraw = true
             appliedAreaOutlineId = nil
             appliedNavigating = nil
             lastInsets = .zero
@@ -465,4 +510,11 @@ enum MapImages {
         markerColor.setFill()
         UIBezierPath(ovalIn: CGRect(x: inner, y: inner, width: size - 2 * inner, height: size - 2 * inner)).fill()
     }
+}
+
+/// The display link's target: it holds the coordinator weakly, as a display link retains its target.
+private final class DisplayLinkTarget: NSObject {
+    private weak var coordinator: MapRepresentable.Coordinator?
+    init(_ coordinator: MapRepresentable.Coordinator) { self.coordinator = coordinator }
+    @objc func tick() { coordinator?.drawPuckFrame() }
 }
