@@ -344,7 +344,9 @@ struct MapRepresentable: UIViewRepresentable {
             puckLayer.iconImageName = NSExpression(forKeyPath: "image")
             puckLayer.iconRotation = NSExpression(forKeyPath: "bearing")
             puckLayer.iconRotationAlignment = NSExpression(forConstantValue: "map")
-            puckLayer.iconPitchAlignment = NSExpression(forConstantValue: "map")
+            // Turned with the map, so the arrow points along the road, but facing the screen when
+            // the map is tilted, so the puck stands up instead of lying flat on the road.
+            puckLayer.iconPitchAlignment = NSExpression(forConstantValue: "viewport")
             puckLayer.iconAllowsOverlap = NSExpression(forConstantValue: true)
             puckLayer.iconIgnoresPlacement = NSExpression(forConstantValue: true)
             style.addLayer(puckLayer)
@@ -477,38 +479,75 @@ enum MapImages {
         }
     }
 
-    /// The navigation puck: a blue disc with a white arrow pointing up (north before rotation).
+    /// The navigation puck: a raised blue disc in a white rim with a white arrow pointing up (north
+    /// before rotation). Shaded as if lit from above, with a soft shadow and a visible edge, so it
+    /// reads as standing on the map rather than painted on it. The same as on Android (`MapImages.kt`).
     static func puckArrow() -> UIImage {
-        let size: CGFloat = 44
-        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
-            disc(size: size, ring: 3, inner: 6)
+        let size: CGFloat = 52
+        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { context in
+            let cg = context.cgContext
             let c = size / 2
-            let arrow = UIBezierPath()
-            arrow.move(to: CGPoint(x: c, y: c - 11))
-            arrow.addLine(to: CGPoint(x: c + 8, y: c + 9))
-            arrow.addLine(to: CGPoint(x: c, y: c + 4))
-            arrow.addLine(to: CGPoint(x: c - 8, y: c + 9))
-            arrow.close()
+            puckDisc(cg, center: c, ring: 20, disc: 16.5)
+            // A raised chevron: the left face lit, the right face in shade, split along the ridge.
+            let tip = CGPoint(x: c, y: c - 11), right = CGPoint(x: c + 8.5, y: c + 9)
+            let notch = CGPoint(x: c, y: c + 4.5), left = CGPoint(x: c - 8.5, y: c + 9)
+            let outline = UIBezierPath()
+            outline.move(to: tip); outline.addLine(to: right); outline.addLine(to: notch); outline.addLine(to: left); outline.close()
+            cg.saveGState()
+            cg.setShadow(offset: CGSize(width: 0, height: 1), blur: 1.5, color: UIColor.black.withAlphaComponent(0.33).cgColor)
             UIColor.white.setFill()
-            arrow.fill()
+            outline.fill()
+            cg.restoreGState()
+            let shade = UIBezierPath()
+            shade.move(to: tip); shade.addLine(to: right); shade.addLine(to: notch); shade.close()
+            arrowShade.setFill()
+            shade.fill()
         }
     }
 
-    /// The user's position without a direction: a blue dot with a white ring.
+    /// The user's position without a direction: the same raised blue dot in a white rim.
     static func puckDot() -> UIImage {
-        let size: CGFloat = 24
-        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { _ in
-            disc(size: size, ring: 2, inner: 5)
+        let size: CGFloat = 30
+        return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { context in
+            puckDisc(context.cgContext, center: size / 2, ring: 11, disc: 7.5)
         }
     }
 
-    private static func disc(size: CGFloat, ring: CGFloat, inner: CGFloat) {
-        UIColor.black.withAlphaComponent(0.2).setFill()
-        UIBezierPath(ovalIn: CGRect(x: 1, y: 1, width: size - 2, height: size - 2)).fill()
-        UIColor.white.setFill()
-        UIBezierPath(ovalIn: CGRect(x: ring, y: ring, width: size - 2 * ring, height: size - 2 * ring)).fill()
-        markerColor.setFill()
-        UIBezierPath(ovalIn: CGRect(x: inner, y: inner, width: size - 2 * inner, height: size - 2 * inner)).fill()
+    private static let puckLight = UIColor(rgb: 0x5B9CF2)
+    private static let puckDark = UIColor(rgb: 0x1557B0)
+    private static let rimShade = UIColor(rgb: 0xDCE3EC)
+    private static let edgeColor = UIColor(rgb: 0xAEB9C7)
+    private static let arrowShade = UIColor(rgb: 0xCFDCEE)
+
+    /// Shadow, edge, rim and disc, centred at (`center`, `center`).
+    private static func puckDisc(_ cg: CGContext, center c: CGFloat, ring: CGFloat, disc: CGFloat) {
+        let space = CGColorSpaceCreateDeviceRGB()
+        func circle(_ cy: CGFloat, _ r: CGFloat) -> CGRect { CGRect(x: c - r, y: cy - r, width: 2 * r, height: 2 * r) }
+        // The edge: the rim seen from the side, 1.5 pt below it, casting a soft shadow.
+        cg.saveGState()
+        cg.setShadow(offset: CGSize(width: 0, height: 2), blur: 3.5, color: UIColor.black.withAlphaComponent(0.4).cgColor)
+        cg.setFillColor(edgeColor.cgColor)
+        cg.fillEllipse(in: circle(c + 1.5, ring))
+        cg.restoreGState()
+        // The rim, a little darker towards the bottom.
+        cg.saveGState()
+        cg.addEllipse(in: circle(c, ring))
+        cg.clip()
+        let rim = CGGradient(colorsSpace: space, colors: [UIColor.white.cgColor, rimShade.cgColor] as CFArray, locations: [0, 1])!
+        cg.drawLinearGradient(rim, start: CGPoint(x: c, y: c - ring), end: CGPoint(x: c, y: c + ring), options: [])
+        cg.restoreGState()
+        // The disc, lit from above.
+        cg.saveGState()
+        cg.addEllipse(in: circle(c, disc))
+        cg.clip()
+        let lit = CGGradient(
+            colorsSpace: space,
+            colors: [puckLight.cgColor, markerColor.cgColor, puckDark.cgColor] as CFArray,
+            locations: [0, 0.5, 1]
+        )!
+        let light = CGPoint(x: c, y: c - disc * 0.6)
+        cg.drawRadialGradient(lit, startCenter: light, startRadius: 0, endCenter: light, endRadius: disc * 1.6, options: [.drawsAfterEndLocation])
+        cg.restoreGState()
     }
 }
 

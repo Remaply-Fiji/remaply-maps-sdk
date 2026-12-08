@@ -559,8 +559,10 @@ private class MapRenderer(
             SymbolLayer(PUCK_LAYER, PUCK).withProperties(
                 PropertyFactory.iconImage(get("image")),
                 PropertyFactory.iconRotate(get("bearing")),
+                // Turned with the map, so the arrow points along the road, but facing the screen when
+                // the map is tilted, so the puck stands up instead of lying flat on the road.
                 PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
-                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_MAP),
+                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
                 PropertyFactory.iconAllowOverlap(true),
                 PropertyFactory.iconIgnorePlacement(true),
             ),
