@@ -212,6 +212,44 @@ let zoom = NavigationCamera.shared.zoom(speedMps: puck.speedMps)
 
 `state.puck` from `RemaplyNavigator` carries the speed.
 
+### How the puck moves
+
+Location fixes come about once a second. `RemaplyMap` and `RemaplyMapView` do not move the puck
+straight to each one: `PuckAnimator` glides it there, frame by frame, and the follow camera glides
+linearly over the same time, so the puck stays still on screen while the map moves under it.
+
+- A glide lasts as long as the time since the previous fix (between 0.25 and 1.5 seconds).
+- A fix that arrives mid-glide starts the next glide from where the puck is drawn, so it never jumps.
+- The arrow turns the short way round. A turn sharper than 150° (a U-turn) jumps to the new bearing.
+- The first fix, and a fix more than 100 m from the puck (a reroute, a GPS jump), jump straight there.
+- No frames are drawn while the puck is at rest or the map is not on screen.
+
+If you drive MapLibre yourself, use it the same way:
+
+```kotlin
+// Android
+val animator = PuckAnimator()
+// For each new puck (state.puck):
+val glideMs = animator.update(puck, SystemClock.uptimeMillis())
+map.easeCamera(cameraUpdateFor(puck), glideMs.toInt().coerceAtLeast(1), false) // linear
+// On each frame while animator.isAnimating(now): draw animator.puckAt(now)
+```
+
+```swift
+// iOS: the defaults are not available from Swift, so pass them
+let animator = PuckAnimator(
+    minDurationMs: PuckAnimator.companion.MIN_DURATION_MS,
+    maxDurationMs: PuckAnimator.companion.MAX_DURATION_MS,
+    snapDistanceM: PuckAnimator.companion.SNAP_DISTANCE_M,
+    snapTurnDeg: PuckAnimator.companion.SNAP_TURN_DEG
+)
+let glideMs = animator.update(puck: puck, nowMs: Int64(CACurrentMediaTime() * 1000))
+// With a CADisplayLink while animator.isAnimating(nowMs:): draw animator.puckAt(nowMs:)
+```
+
+Draw the puck with `icon-rotation-alignment: map` and `icon-pitch-alignment: viewport`, so it points
+along the road and stands up when the map is tilted.
+
 ### How it works
 
 - Each fix is matched to the route line, preferring the road ahead and the direction of travel, so a

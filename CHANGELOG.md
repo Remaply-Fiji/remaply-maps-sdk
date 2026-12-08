@@ -6,6 +6,18 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+Android, iOS and React Native (MAP-538):
+
+- **The puck glides** between location fixes instead of jumping once a second, and the follow camera
+  glides with it, so while navigating the puck stays still on screen and the map moves smoothly under
+  it. The same for the dot of `showUserLocation`. It still jumps to a fix more than 100 m away (a
+  reroute). `PuckAnimator` does this, for apps that drive MapLibre themselves.
+- **A 3D-looking puck.** The navigation arrow and the location dot look raised from the map, with a
+  shadow, a shaded rim and a lit disc, and the arrow is a ridged chevron. At the navigation tilt the
+  puck faces the screen instead of lying flat on the road (`icon-pitch-alignment: viewport`).
+
 ## [0.6.0] - 2026-12-07
 
 ### Added

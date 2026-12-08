@@ -111,6 +111,13 @@ has location permission. The map does not ask for permission:
 To draw a position you track yourself, pass `puck = MapPuck(location, bearing, accuracyM)`
 (bearing `-1` for a dot).
 
+The puck stands up from the map: a raised blue disc in a white rim, with a shadow, that faces the
+screen when the map is tilted. With a bearing it carries an arrow, which turns with the map so it
+points along the road. Between positions the puck glides instead of jumping: each new `puck` starts
+a glide from where it is drawn to the new position, lasting as long as the time since the previous
+one, so it arrives about when the next position comes. It jumps when the new position is more than
+100 m away. See [How the puck moves](navigation.md#how-the-puck-moves).
+
 ## Buildings and building numbers
 
 The map shows buildings and their numbers from zoom 15, so they are there when the map opens. The
