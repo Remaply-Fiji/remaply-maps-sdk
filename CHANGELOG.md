@@ -6,6 +6,8 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-08
+
 ### Changed
 
 Android, iOS and React Native (MAP-538):
