@@ -248,7 +248,9 @@ let glideMs = animator.update(puck: puck, nowMs: Int64(CACurrentMediaTime() * 10
 ```
 
 Draw the puck with `icon-rotation-alignment: map` and `icon-pitch-alignment: viewport`, so it points
-along the road and stands up when the map is tilted.
+along the road and stands up when the map is tilted. `PuckImages.arrow()` and `PuckImages.dot()` give
+the SDK's own puck images (Android: `PuckImages.arrow(density)`), so your map looks like
+`RemaplyMap`.
 
 ### How it works
 

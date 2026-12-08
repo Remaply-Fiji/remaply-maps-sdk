@@ -18,6 +18,11 @@ Android, iOS and React Native (MAP-538):
   shadow, a shaded rim and a lit disc, and the arrow is a ridged chevron. At the navigation tilt the
   puck faces the screen instead of lying flat on the road (`icon-pitch-alignment: viewport`).
 
+### Added
+
+- `PuckAnimator` (core) and `PuckImages` (Android and iOS): the gliding and the puck images, for apps
+  that draw the user on their own MapLibre map. See [How the puck moves](docs/navigation.md#how-the-puck-moves).
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
