@@ -5,6 +5,7 @@
 // message in JavaScript instead of deep in native code. No React Native imports, for the tests.
 
 import { RemaplyError } from './errors';
+import { DEFAULT_TRAVEL_PROFILE, ROUTABLE_PROFILES } from './travelProfiles';
 import type { LatLon, TravelProfile } from './types';
 
 /** Points per route allowed by the API. */
@@ -20,8 +21,6 @@ export const MAX_NEARBY_LIMIT = 50;
 /** The most suggestions the API gives. */
 const MAX_AUTOCOMPLETE_LIMIT = 10;
 const MAX_SEARCH_RADIUS_M = 100_000;
-
-const PROFILES: readonly TravelProfile[] = ['car', 'motorcycle', 'foot', 'bicycle', 'truck'];
 
 export interface SearchOptions {
   /** Nearest to this point first, e.g. the map centre or the user's position. */
@@ -144,12 +143,12 @@ export function nearbyInAreaRequest(areaId: string, options: NearbyInAreaOptions
 }
 
 export function routeRequest(points: readonly LatLon[], options: RouteOptions = {}): string {
-  const { profile = 'car', alternatives = 0 } = options;
+  const { profile = DEFAULT_TRAVEL_PROFILE, alternatives = 0 } = options;
   if (points.length < 2 || points.length > MAX_ROUTE_POINTS) {
     throw invalid(`A route needs 2 to ${MAX_ROUTE_POINTS} points, not ${points.length}.`);
   }
-  if (!PROFILES.includes(profile)) {
-    throw invalid(`profile must be one of ${PROFILES.join(', ')}.`);
+  if (!ROUTABLE_PROFILES.includes(profile)) {
+    throw invalid(`profile must be one of ${ROUTABLE_PROFILES.join(', ')}.`);
   }
   if (!Number.isInteger(alternatives) || alternatives < 0) {
     throw invalid('alternatives must be 0, 1 or 2.');

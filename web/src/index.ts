@@ -64,6 +64,7 @@ export {
   formatDistance,
   formatDuration,
   TRAVEL_PROFILES,
+  DEFAULT_TRAVEL_PROFILE,
   MAX_ROUTE_POINTS,
   MAX_ALTERNATIVES,
   type Route,
@@ -71,6 +72,7 @@ export {
   type RouteStep,
   type RouteOptions,
   type TravelProfile,
+  type TravelOption,
   type Maneuver,
 } from "./directions.js";
 export { loadStyle, MapStyleError, REMAPLY_SOURCE, NAVIGATION_LAYER_SUFFIX, BUILDING_3D_COLOR, BUILDING_3D_OPACITY, AREA_OUTLINE_LAYERS, AREA_OUTLINE_COLOR } from "./style.js";

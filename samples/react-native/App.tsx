@@ -22,6 +22,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
   RemaplyMapView,
   RemaplyNavigationView,
+  DEFAULT_TRAVEL_PROFILE,
+  TRAVEL_PROFILES,
   areaOutline,
   formatAddress,
   formatCategory,
@@ -40,13 +42,15 @@ import {
   type Place,
   type RemaplyMapViewHandle,
   type Suggestion,
+  type TravelProfile,
 } from '@remaply/maps-react-native';
 
-/** Suva, for simulated drives without a location. */
+/** Suva, for simulated trips without a location. */
 const SUVA: LatLon = { lat: -18.1416, lon: 178.4419 };
 
 interface Trip {
   place: Place;
+  profile: TravelProfile;
   simulate: boolean;
 }
 
@@ -65,6 +69,8 @@ function SampleScreen() {
   const [center, setCenter] = useState<LatLon | undefined>();
   const [selected, setSelected] = useState<Place | null>(null);
   const [trip, setTrip] = useState<Trip | null>(null);
+  // The direction option, kept between trips. The SDK gives the options and their labels.
+  const [profile, setProfile] = useState<TravelProfile>(DEFAULT_TRAVEL_PROFILE);
   const [progress, setProgress] = useState<NavigationProgress | null>(null);
   // Results of a picked category or a submitted text; null while typing, when suggestions show.
   const [found, setFound] = useState<Place[] | null>(null);
@@ -121,8 +127,9 @@ function SampleScreen() {
         <RemaplyNavigationView
           style={styles.fill}
           destination={{ label: trip.place.name, location: trip.place.location }}
-          // A simulated drive starts in Suva, so it needs no location permission.
+          // A simulated trip starts in Suva, so it needs no location permission.
           origin={trip.simulate ? SUVA : undefined}
+          profile={trip.profile}
           simulate={trip.simulate}
           onProgress={setProgress}
           onReroute={() => console.log('Remaply: rerouting')}
@@ -243,16 +250,32 @@ function SampleScreen() {
           <Text style={styles.subtitle}>
             {formatAddress(selected) || formatCategory(selected.category)}
           </Text>
+          <View style={styles.options}>
+            {TRAVEL_PROFILES.map((option) => {
+              const chosen = option.profile === profile;
+              return (
+                <Pressable
+                  key={option.profile}
+                  style={[styles.option, chosen && styles.optionChosen]}
+                  onPress={() => setProfile(option.profile)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: chosen }}
+                >
+                  <Text style={chosen ? styles.primaryText : undefined}>{option.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
           <View style={styles.buttons}>
             <Pressable
               style={[styles.button, styles.primary]}
-              onPress={() => setTrip({ place: selected, simulate: false })}
+              onPress={() => setTrip({ place: selected, profile, simulate: false })}
             >
               <Text style={styles.primaryText}>Navigate</Text>
             </Pressable>
             <Pressable
               style={styles.button}
-              onPress={() => setTrip({ place: selected, simulate: true })}
+              onPress={() => setTrip({ place: selected, profile, simulate: true })}
             >
               <Text>Simulate</Text>
             </Pressable>
@@ -299,6 +322,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     elevation: 8,
   },
+  options: {
+    flexDirection: 'row',
+    marginTop: 12,
+    padding: 3,
+    borderRadius: 12,
+    backgroundColor: '#eef1f5',
+  },
+  option: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 10 },
+  optionChosen: { backgroundColor: '#1a73e8' },
   buttons: { flexDirection: 'row', gap: 8, marginTop: 12 },
   button: {
     paddingVertical: 10,

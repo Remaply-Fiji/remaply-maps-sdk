@@ -44,6 +44,7 @@ export {
   type RouteNavigationProps,
 } from './RemaplyNavigationView';
 export { RemaplyError } from './errors';
+export { TRAVEL_PROFILES, DEFAULT_TRAVEL_PROFILE, type TravelOption } from './travelProfiles';
 export {
   MAX_ROUTE_POINTS,
   MAX_ALTERNATIVES,

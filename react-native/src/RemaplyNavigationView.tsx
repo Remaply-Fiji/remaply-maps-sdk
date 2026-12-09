@@ -5,11 +5,12 @@ import { useMemo, useRef } from 'react';
 import type { NativeSyntheticEvent, StyleProp, ViewStyle } from 'react-native';
 import { parseProgress, startedRerouting } from './progress';
 import NativeNavigationView from './specs/RemaplyNavigationViewNativeComponent';
+import { DEFAULT_TRAVEL_PROFILE } from './travelProfiles';
 import type { LatLon, NavigationProgress, Route, TravelProfile, Waypoint } from './types';
 
 interface CommonProps {
   style?: StyleProp<ViewStyle>;
-  /** How you travel. Default `car`. */
+  /** How you travel: one of `TRAVEL_PROFILES` (or `truck`). Default `car`. */
   profile?: TravelProfile;
   /** Drive the route by itself instead of following GPS: for demos and testing. */
   simulate?: boolean;
@@ -68,7 +69,7 @@ export type RemaplyNavigationViewProps = DestinationNavigationProps | RouteNavig
 export function RemaplyNavigationView(props: RemaplyNavigationViewProps) {
   const {
     style,
-    profile = 'car',
+    profile = DEFAULT_TRAVEL_PROFILE,
     simulate = false,
     backgroundNavigation = true,
     onExit,
