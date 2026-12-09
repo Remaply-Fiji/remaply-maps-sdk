@@ -282,7 +282,7 @@ names the scope that is missing.
 
 ```ts
 const routes = await route([start, stop, destination], {
-  profile: "car",       // "car" | "motorcycle" | "foot" | "bicycle" | "truck"
+  profile: "car",       // a TRAVEL_PROFILES profile ("car" | "motorcycle" | "foot" | "bicycle"), or "truck"
   alternatives: 2,      // only for two points
 });
 
@@ -294,6 +294,19 @@ best.legs[0].steps.map((s) => [maneuverOf(s.type), s.instruction]);
 ```
 
 Up to 10 points per route.
+
+The direction options of every Remaply app are `TRAVEL_PROFILES`: Drive, Motorcycle, Walk and
+Cycle, in that order, each `{ profile, label, icon }` (`icon` is a Material Symbols name), with
+`DEFAULT_TRAVEL_PROFILE` (`"car"`) chosen first. Build your picker from it:
+
+```ts
+for (const { profile, label } of TRAVEL_PROFILES) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.onclick = () => showRoutes(profile);
+  picker.append(button);
+}
+```
 
 ## Errors
 

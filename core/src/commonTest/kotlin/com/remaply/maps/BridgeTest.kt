@@ -24,6 +24,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -95,6 +96,23 @@ class BridgeTest {
         assertEquals(TravelProfile.TRUCK, RemaplyBridge.travelProfile("truck"))
         assertEquals(TravelProfile.CAR, RemaplyBridge.travelProfile("boat"))
         assertEquals(TravelProfile.CAR, RemaplyBridge.travelProfile(null))
+    }
+
+    @Test
+    fun directionOptions() {
+        assertEquals(listOf(TravelProfile.CAR, TravelProfile.MOTORCYCLE, TravelProfile.FOOT, TravelProfile.BICYCLE), TravelProfile.options)
+        assertEquals(listOf("Drive", "Motorcycle", "Walk", "Cycle"), TravelProfile.options.map { it.label })
+        assertEquals(TravelProfile.CAR, TravelProfile.DEFAULT)
+        assertTrue(TravelProfile.DEFAULT.isOption)
+        assertFalse(TravelProfile.TRUCK.isOption)
+        assertEquals(TravelProfile.BICYCLE, TravelProfile.fromWire("bicycle"))
+        assertNull(TravelProfile.fromWire("boat"))
+        // What the React Native and web TRAVEL_PROFILES lists must match.
+        assertEquals(
+            """[{"profile":"car","label":"Drive"},{"profile":"motorcycle","label":"Motorcycle"},""" +
+                """{"profile":"foot","label":"Walk"},{"profile":"bicycle","label":"Cycle"}]""",
+            RemaplyBridge.travelProfiles(),
+        )
     }
 
     @Test

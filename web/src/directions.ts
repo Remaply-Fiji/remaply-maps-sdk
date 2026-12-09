@@ -10,13 +10,29 @@ import type { LatLon } from "./geo.js";
 /** How you travel: the API's `profile`. */
 export type TravelProfile = "car" | "motorcycle" | "foot" | "bicycle" | "truck";
 
-/** The profiles the Remaply apps offer, with their labels. */
-export const TRAVEL_PROFILES: ReadonlyArray<{ profile: TravelProfile; label: string }> = [
-  { profile: "car", label: "Drive" },
-  { profile: "motorcycle", label: "Motorcycle" },
-  { profile: "foot", label: "Walk" },
-  { profile: "bicycle", label: "Cycle" },
-];
+/** One direction option: what a picker shows for a way of travelling. */
+export interface TravelOption {
+  profile: TravelProfile;
+  /** "Drive", "Motorcycle", "Walk", "Cycle". */
+  label: string;
+  /** Its Material Symbols name, the icon the Android SDK draws: `directions_car`... */
+  icon: string;
+}
+
+/**
+ * The direction options every Remaply app offers, in the order a picker shows them: Drive,
+ * Motorcycle, Walk and Cycle. The same list as `TravelProfile.options` in the Kotlin core and the
+ * React Native package (a test checks they match). `truck` is routed but is not an option.
+ */
+export const TRAVEL_PROFILES: ReadonlyArray<Readonly<TravelOption>> = Object.freeze([
+  Object.freeze({ profile: "car", label: "Drive", icon: "directions_car" }),
+  Object.freeze({ profile: "motorcycle", label: "Motorcycle", icon: "two_wheeler" }),
+  Object.freeze({ profile: "foot", label: "Walk", icon: "directions_walk" }),
+  Object.freeze({ profile: "bicycle", label: "Cycle", icon: "directions_bike" }),
+] as const);
+
+/** The profile chosen until the user picks another. */
+export const DEFAULT_TRAVEL_PROFILE: TravelProfile = "car";
 
 /** Points per route allowed by the API (MAX_POINTS in routing/schemas.py). */
 export const MAX_ROUTE_POINTS = 10;
@@ -52,7 +68,7 @@ export interface Route {
 }
 
 export interface RouteOptions {
-  /** Default `car`. */
+  /** Default `car` ({@link DEFAULT_TRAVEL_PROFILE}). */
   profile?: TravelProfile;
   /** Other routes besides the best one, 0–2. Only for two points. */
   alternatives?: number;
@@ -68,7 +84,7 @@ export interface RouteOptions {
  * ```
  */
 export async function route(points: readonly LatLon[], options: RouteOptions = {}): Promise<Route[]> {
-  const { profile = "car", alternatives = 0, signal } = options;
+  const { profile = DEFAULT_TRAVEL_PROFILE, alternatives = 0, signal } = options;
   if (points.length < 2 || points.length > MAX_ROUTE_POINTS) {
     throw new RangeError(`A route needs 2 to ${MAX_ROUTE_POINTS} points, not ${points.length}.`);
   }

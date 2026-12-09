@@ -168,8 +168,14 @@ object RemaplyBridge {
         MapRoute(it.id, it.points, it.active)
     }
 
-    /** `car`, `motorcycle`, `foot`, `bicycle`, `truck`; anything else is a car. */
-    fun travelProfile(wire: String?): TravelProfile = TravelProfile.entries.firstOrNull { it.wire == wire } ?: TravelProfile.CAR
+    /** `car`, `motorcycle`, `foot`, `bicycle`, `truck`; anything else is the default, a car. */
+    fun travelProfile(wire: String?): TravelProfile = TravelProfile.fromWire(wire) ?: TravelProfile.DEFAULT
+
+    /** The direction options, in order: `[{profile, label}]`, as `TRAVEL_PROFILES` in JavaScript. */
+    fun travelProfiles(): String = json.encodeToString(
+        ListSerializer(BridgeTravelProfile.serializer()),
+        TravelProfile.options.map { BridgeTravelProfile(it.wire, it.label) },
+    )
 
     /** What JavaScript sees of a navigation session, for progress events. */
     fun encodeNavigationState(state: NavigationState): String = json.encodeToString(BridgeNavigationState.serializer(), BridgeNavigationState.of(state))
@@ -234,6 +240,9 @@ private class NearbyRequest(
 
 @Serializable
 private class RouteRequest(val points: List<LatLon>, val profile: String? = null, val alternatives: Int = 0)
+
+@Serializable
+private class BridgeTravelProfile(val profile: String, val label: String)
 
 @Serializable
 private class BridgeWaypoint(val label: String, val location: LatLon)

@@ -164,7 +164,7 @@ Along a route the user picked (e.g. an alternative), with its waypoints (start, 
 |---|---|
 | `destination`, `origin?` | Navigate to `destination` from the user's position, or from `origin`. |
 | `route`, `waypoints` | Or navigate along a route you got from `route()`. |
-| `profile` | `car` (default), `motorcycle`, `foot`, `bicycle`, `truck`. |
+| `profile` | One of `TRAVEL_PROFILES` (`car`, the default, `motorcycle`, `foot`, `bicycle`), or `truck`. See [Direction options](search-and-directions.md#direction-options). |
 | `simulate` | Drive the route without GPS, for demos and testing. With an `origin`, no location permission is needed. |
 | `onExit` | The user closed navigation (X button, Back on Android, Done after arriving). Remove the view then. |
 | `onArrive` | The user reached the destination. |

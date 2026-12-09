@@ -14,18 +14,39 @@ import kotlinx.serialization.Serializable
 // Copy of the GET /v1/route contract (app/features/routing/schemas.py in the API).
 // Change both together when the contract changes.
 
-/** How you travel. [wire] is the API's `profile`. */
+/**
+ * How you travel. [wire] is the API's `profile`, [label] what a picker shows.
+ *
+ * The direction options every Remaply app offers are [options]: Drive, Motorcycle, Walk and Cycle,
+ * in that order, with [DEFAULT] first. Pickers on every platform (Android, iOS, React Native, web)
+ * are built from this list, so change it here and the `TRAVEL_PROFILES` lists of the web and React
+ * Native packages together (their tests check they match this file).
+ */
 enum class TravelProfile(val wire: String, val label: String) {
     CAR("car", "Drive"),
     MOTORCYCLE("motorcycle", "Motorcycle"),
     FOOT("foot", "Walk"),
     BICYCLE("bicycle", "Cycle"),
+
+    /** Routed by the API, but not one of the [options] a picker offers. */
     TRUCK("truck", "Truck"),
     ;
 
+    /** True for the profiles in [options]. */
+    val isOption: Boolean get() = this in options
+
     companion object {
-        /** The profiles offered in the directions panel, as in the web app. */
-        val shown: List<TravelProfile> = listOf(CAR, MOTORCYCLE, FOOT, BICYCLE)
+        /** The profile chosen until the user picks another. */
+        val DEFAULT: TravelProfile = CAR
+
+        /** The direction options, in the order a picker shows them. */
+        val options: List<TravelProfile> = listOf(CAR, MOTORCYCLE, FOOT, BICYCLE)
+
+        @Deprecated("Use options.", ReplaceWith("options"))
+        val shown: List<TravelProfile> get() = options
+
+        /** The profile whose [wire] is [wire], or null for an unknown value. */
+        fun fromWire(wire: String?): TravelProfile? = entries.firstOrNull { it.wire == wire }
     }
 }
 

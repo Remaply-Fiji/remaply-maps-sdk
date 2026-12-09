@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 data class DirectionsState(
     /** The start, then the destinations in order. Always at least two; null while not chosen. */
     val waypoints: List<Waypoint?> = listOf(null, null),
-    val profile: TravelProfile = TravelProfile.CAR,
+    val profile: TravelProfile = TravelProfile.DEFAULT,
     /** The best route first, then alternatives. Empty until every point is chosen. */
     val routes: List<Route> = emptyList(),
     /** Index in [routes] of the route shown in front, with its steps. */

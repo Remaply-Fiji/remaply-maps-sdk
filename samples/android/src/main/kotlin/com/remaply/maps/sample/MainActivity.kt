@@ -56,7 +56,9 @@ import androidx.compose.ui.unit.dp
 import com.remaply.maps.Remaply
 import com.remaply.maps.compose.RemaplyMap
 import com.remaply.maps.compose.RemaplyNavigationView
+import com.remaply.maps.compose.TravelProfilePicker
 import com.remaply.maps.compose.rememberDeviceLocation
+import com.remaply.maps.directions.TravelProfile
 import com.remaply.maps.directions.Waypoint
 import com.remaply.maps.geo.LatLon
 import com.remaply.maps.map.MapFocus
@@ -66,7 +68,8 @@ import com.remaply.maps.search.SearchMode
 import kotlinx.coroutines.CancellationException
 
 /**
- * The Remaply Maps SDK in one screen: the map, place search, and navigation to the picked place.
+ * The Remaply Maps SDK in one screen: the map, place search, and navigation to the picked place by
+ * car, motorcycle, on foot or by bicycle.
  * Everything Remaply comes from the SDK; this file is only the screen around it.
  */
 class MainActivity : ComponentActivity() {
@@ -77,15 +80,18 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Trip(val destination: Waypoint, val origin: LatLon?, val simulate: Boolean)
+private data class Trip(val destination: Waypoint, val origin: LatLon?, val profile: TravelProfile, val simulate: Boolean)
 
 @Composable
 private fun SampleScreen() {
     var trip by remember { mutableStateOf<Trip?>(null) }
+    // The direction option, kept between trips. The SDK gives the options, labels and icons.
+    var profile by remember { mutableStateOf(TravelProfile.DEFAULT) }
     trip?.let { current ->
         RemaplyNavigationView(
             destination = current.destination,
             origin = current.origin,
+            profile = current.profile,
             simulate = current.simulate,
             onExit = { trip = null },
         )
@@ -205,11 +211,12 @@ private fun SampleScreen() {
                 Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(place.name, style = MaterialTheme.typography.titleLarge)
                     Text(place.formattedAddress, style = MaterialTheme.typography.bodyMedium)
+                    TravelProfilePicker(profile, onSelect = { profile = it }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val destination = Waypoint(place.name, place.location)
-                        Button(onClick = { trip = Trip(destination, origin = null, simulate = false) }) { Text("Navigate") }
-                        // A simulated drive from the user's position: it drives itself, no GPS needed after the start.
-                        OutlinedButton(onClick = { trip = Trip(destination, origin = myLocation?.location, simulate = true) }) { Text("Simulate") }
+                        Button(onClick = { trip = Trip(destination, origin = null, profile, simulate = false) }) { Text("Navigate") }
+                        // A simulated trip from the user's position: it moves by itself, no GPS needed after the start.
+                        OutlinedButton(onClick = { trip = Trip(destination, origin = myLocation?.location, profile, simulate = true) }) { Text("Simulate") }
                         OutlinedButton(onClick = { selected = null }) { Text("Close") }
                     }
                 }
