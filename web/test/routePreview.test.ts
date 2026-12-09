@@ -46,12 +46,19 @@ describe("RoutePreview", () => {
     return {
       layers,
       sources,
-      on() {},
+      /** False as MapLibre says while tiles load; the preview must not wait for it. */
+      isStyleLoaded: () => false,
+      /** True while the style itself is still loading: MapLibre then refuses new sources. */
+      styleLoading: false,
+      onStyleLoad: undefined as undefined | (() => void),
+      on(event: string, f: () => void) {
+        if (event === "style.load") this.onStyleLoad = f;
+      },
       off() {},
-      isStyleLoaded: () => true,
       getStyle: () => ({ layers: [{ id: "road", type: "line" }, { id: "road-labels", type: "symbol", layout: { "text-font": ["Noto Sans Regular"] } }] }),
       getSource: (id: string) => sources.get(id),
       addSource(id: string, s: { data: unknown }) {
+        if (this.styleLoading) throw new Error("Style is not done loading.");
         sources.set(id, { data: s.data, setData(d) { this.data = d; } });
       },
       addLayer(l: { id: string; paint?: Record<string, unknown> }, before?: string) {
@@ -89,5 +96,24 @@ describe("RoutePreview", () => {
     preview.remove();
     expect(map.layers).toHaveLength(0);
     expect(map.sources.size).toBe(0);
+  });
+
+  it("draws the routes while tiles load, and after the style loads when made before it", () => {
+    // Tiles loading (isStyleLoaded() false): the routes still go on at once.
+    const loading = fakeMap();
+    new RoutePreview(loading as never).set({ routes: [{ id: "r", points: [a, b], active: true }] });
+    expect(loading.layers.map((l) => l.id)).toContain(ROUTE_PREVIEW_LAYERS.line);
+
+    // Style still loading: nothing yet, then everything once it has loaded, with the latest routes.
+    const early = fakeMap();
+    early.styleLoading = true;
+    const preview = new RoutePreview(early as never);
+    preview.set({ routes: [{ id: "r", points: [a, b], active: true }] });
+    expect(early.layers).toHaveLength(0);
+    early.styleLoading = false;
+    early.onStyleLoad?.();
+    expect(early.layers.map((l) => l.id)).toContain(ROUTE_PREVIEW_LAYERS.line);
+    const data = early.sources.values().next().value!.data as GeoJSON.FeatureCollection;
+    expect(data.features).toHaveLength(1);
   });
 });

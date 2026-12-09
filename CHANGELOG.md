@@ -6,6 +6,15 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [web-0.6.1] - 2026-12-09
+
+### Fixed
+
+- Web: `RoutePreview` now draws the routes and their From and To even when `set()` is called while
+  map tiles are loading, as just after the map moves. It used to wait for MapLibre's
+  `isStyleLoaded()`, which is false while tiles load, and never tried again, so the routes often
+  didn't appear. It now waits only while the style itself is loading, as `StepPreview` does.
+
 ## [0.7.0] - 2026-12-09
 
 ### Added
