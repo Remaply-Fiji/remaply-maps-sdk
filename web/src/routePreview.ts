@@ -109,7 +109,7 @@ export class RoutePreview {
 
   constructor(private readonly map: MaplibreMap) {
     map.on("style.load", this.onStyleLoad);
-    if (map.isStyleLoaded()) this.add();
+    this.add();
   }
 
   /** Show these routes and ends (replacing what was shown). */
@@ -147,12 +147,19 @@ export class RoutePreview {
 
   private add(): void {
     const map = this.map;
-    if (!map.isStyleLoaded() || map.getSource(SOURCE)) return;
+    if (map.getSource(SOURCE)) return;
+    // Not isStyleLoaded(): it is also false while tiles load (just after the map moved), which is
+    // no reason to wait, and nothing would call this again. Only a style still loading refuses the
+    // source, and then style.load brings us back, as in StepPreview.
+    try {
+      map.addSource(SOURCE, { type: "geojson", data: routePreviewGeoJson(this.data) });
+    } catch {
+      return;
+    }
     const style = map.getStyle();
     const font = firstFont(style);
     // Routes under the first label layer, so road names stay readable over them.
     const firstSymbol = style.layers?.find((l) => l.type === "symbol")?.id;
-    map.addSource(SOURCE, { type: "geojson", data: routePreviewGeoJson(this.data) });
     const active: ExpressionSpecification = ["get", "active"];
     const lineLayout: LineLayerSpecification["layout"] = { "line-cap": "round", "line-join": "round", "line-sort-key": ["case", active, 1, 0] };
     map.addLayer(
