@@ -39,7 +39,7 @@ public struct RemaplyNavigationView: View {
     public init(
         destination: Waypoint,
         origin: CLLocationCoordinate2D? = nil,
-        profile: TravelProfile = .car,
+        profile: TravelProfile = .default,
         simulate: Bool = false,
         backgroundNavigation: Bool = true,
         onExit: @escaping () -> Void,
@@ -63,7 +63,7 @@ public struct RemaplyNavigationView: View {
     public init(
         route: Route,
         waypoints: [Waypoint],
-        profile: TravelProfile = .car,
+        profile: TravelProfile = .default,
         simulate: Bool = false,
         backgroundNavigation: Bool = true,
         onExit: @escaping () -> Void,

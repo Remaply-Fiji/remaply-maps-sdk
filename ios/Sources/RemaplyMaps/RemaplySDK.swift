@@ -134,7 +134,7 @@ public enum RemaplySDK {
         from origin: CLLocationCoordinate2D,
         to destination: CLLocationCoordinate2D,
         via stops: [CLLocationCoordinate2D] = [],
-        profile: TravelProfile = .car,
+        profile: TravelProfile = .default,
         alternatives: Int = 0
     ) async throws -> [Route] {
         let points = ([origin] + stops + [destination]).map(LatLon.init)

@@ -11,13 +11,15 @@ struct SampleApp: App {
     }
 }
 
-/// The Remaply Maps SDK in one screen: the map, place search, and navigation to the picked place.
+/// The Remaply Maps SDK in one screen: the map, place search, and navigation to the picked place by
+/// car, motorcycle, on foot or by bicycle.
 /// Everything Remaply comes from the SDK; this file is only the screen around it.
 struct SampleScreen: View {
     private struct Trip: Identifiable {
         let id = UUID()
         let destination: Waypoint
         let origin: CLLocationCoordinate2D?
+        let profile: TravelProfile
         let simulate: Bool
     }
 
@@ -30,6 +32,8 @@ struct SampleScreen: View {
     @State private var center: CLLocationCoordinate2D?
     @State private var errorMessage: String?
     @State private var trip: Trip?
+    /// The direction option, kept between trips. The SDK gives the options, labels and icons.
+    @State private var profile = TravelProfile.default
     @State private var searchTask: Task<Void, Never>?
 
     var body: some View {
@@ -96,6 +100,7 @@ struct SampleScreen: View {
             RemaplyNavigationView(
                 destination: trip.destination,
                 origin: trip.origin,
+                profile: trip.profile,
                 simulate: trip.simulate,
                 onExit: { self.trip = nil }
             )
@@ -106,12 +111,13 @@ struct SampleScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(place.name).font(.title2.bold())
             Text(place.formattedAddress).foregroundStyle(.secondary)
+            TravelProfilePicker(selection: $profile)
             HStack {
                 let destination = Waypoint(name: place.name, coordinate: place.location.coordinate)
-                Button("Navigate") { trip = Trip(destination: destination, origin: nil, simulate: false) }
+                Button("Navigate") { trip = Trip(destination: destination, origin: nil, profile: profile, simulate: false) }
                     .buttonStyle(.borderedProminent)
-                // A simulated drive from the user's position (no origin): drives itself, no GPS needed after the start.
-                Button("Simulate") { trip = Trip(destination: destination, origin: nil, simulate: true) }
+                // A simulated trip from the user's position (no origin): moves by itself, no GPS needed after the start.
+                Button("Simulate") { trip = Trip(destination: destination, origin: nil, profile: profile, simulate: true) }
                     .buttonStyle(.bordered)
                 Button("Close") { selected = nil }.buttonStyle(.bordered)
             }

@@ -176,7 +176,7 @@ struct NavigationSheet: View {
                     .accessibilityLabel("Exit navigation")
                     VStack(spacing: 2) {
                         if state.isSimulating {
-                            Text("SIMULATED DRIVE").font(.system(size: 11, weight: .bold)).kerning(1).foregroundStyle(.secondary)
+                            Text("SIMULATED TRIP").font(.system(size: 11, weight: .bold)).kerning(1).foregroundStyle(.secondary)
                         }
                         Text(Fmt.duration(state.durationRemainingS))
                             .font(.system(size: 34, weight: .bold))
