@@ -206,7 +206,7 @@ internal fun NavigationSheet(
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (state.isSimulating) {
-                        Text("SIMULATED DRIVE", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("SIMULATED TRIP", fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(Format.duration(state.durationRemainingS), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = MapColors.Eta)
                     val eta = LocalTime.now().plusSeconds(state.durationRemainingS.toLong()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
