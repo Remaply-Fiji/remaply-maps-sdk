@@ -48,7 +48,7 @@ enum class NavigationStatus {
 data class NavigationState(
     val status: NavigationStatus = NavigationStatus.IDLE,
     val route: Route? = null,
-    val profile: TravelProfile = TravelProfile.CAR,
+    val profile: TravelProfile = TravelProfile.DEFAULT,
     /** The stops and destination still ahead, in order. */
     val destinations: List<Waypoint> = emptyList(),
     /** The step being driven. */
