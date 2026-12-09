@@ -6,6 +6,7 @@ import { RemaplyError } from './errors';
 import type { AutocompleteOptions, RouteOptions, SearchOptions } from './requests';
 import { autocomplete, route, search } from './sdk';
 import type { LatLon, Place, Route, Suggestion } from './types';
+import { DEFAULT_TRAVEL_PROFILE } from './travelProfiles';
 
 export interface SearchResult {
   results: Place[];
@@ -134,7 +135,7 @@ export function useDirections(
   points: readonly LatLon[] | null,
   options: RouteOptions = {}
 ): DirectionsResult {
-  const { profile = 'car', alternatives = 0 } = options;
+  const { profile = DEFAULT_TRAVEL_PROFILE, alternatives = 0 } = options;
   const key = points && points.length >= 2 ? JSON.stringify(points) : null;
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<Omit<DirectionsResult, 'retry'>>({

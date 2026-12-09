@@ -6,6 +6,34 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+The four direction options, the same on every platform (MAP-546). Every Remaply app offers
+**Drive** (`car`), **Motorcycle** (`motorcycle`), **Walk** (`foot`) and **Cycle** (`bicycle`), in that
+order, with Drive first; the list now lives in the SDK. See
+[Direction options](docs/search-and-directions.md#direction-options).
+
+- Kotlin core: `TravelProfile.options`, `TravelProfile.DEFAULT`, `TravelProfile.fromWire` and
+  `isOption`.
+- Android: `TravelProfilePicker`, a Compose row of the four options with icons and labels, and the
+  public `TravelProfile.icon`.
+- iOS: `TravelProfile.options`, `TravelProfile.default`, `systemImage` (an SF Symbol) and
+  `TravelProfilePicker`, a SwiftUI segmented row.
+- React Native: `TRAVEL_PROFILES`, `DEFAULT_TRAVEL_PROFILE` and `TravelOption`, as in the web
+  package.
+- Web: each `TRAVEL_PROFILES` entry has an `icon` (a Material Symbols name);
+  `DEFAULT_TRAVEL_PROFILE` and `TravelOption`.
+
+### Changed
+
+- The navigation panel says "Simulated trip" instead of "Simulated drive", as a simulated trip can
+  be a walk or a ride (Android and iOS).
+- The samples pick the direction option before Navigate and Simulate.
+
+### Deprecated
+
+- `TravelProfile.shown` (Kotlin): use `TravelProfile.options`.
+
 ## [0.6.1] - 2026-12-08
 
 ### Changed

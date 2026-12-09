@@ -138,7 +138,7 @@ It is null for an area known only by a point, which is most towns and villages: 
 ```kotlin
 val routes: List<Route> = Remaply.directions.route(
     points = listOf(start, stop, destination),   // 2 to 10 points, in order
-    profile = TravelProfile.CAR,                 // CAR, MOTORCYCLE, FOOT, BICYCLE, TRUCK
+    profile = TravelProfile.CAR,                 // one of TravelProfile.options, or TRUCK
     alternatives = 0,                            // 0–2 other routes, only for 2 points
 )
 ```
@@ -155,6 +155,44 @@ icon), `distanceM`, `durationS`, `roadNames` and `location`.
 Instructions are in English. `Format.duration(seconds)` and `Format.distance(meters)` give
 "1 h 2 min" and "1.2 km".
 
+### Direction options
+
+Every Remaply app offers the same four ways of travelling, in this order: **Drive** (`car`),
+**Motorcycle** (`motorcycle`), **Walk** (`foot`) and **Cycle** (`bicycle`), with Drive chosen
+first. The list lives in the SDK, so build your picker from it instead of keeping your own copy:
+
+| Platform | The options | The default | A ready-made picker |
+|---|---|---|---|
+| Kotlin (core) | `TravelProfile.options`, each with `label` | `TravelProfile.DEFAULT` | |
+| Android | as Kotlin, and `TravelProfile.icon` | | `TravelProfilePicker` (Compose) |
+| iOS | `TravelProfile.options`, each with `label` and `systemImage` | `TravelProfile.default` | `TravelProfilePicker` (SwiftUI) |
+| React Native | `TRAVEL_PROFILES`: `{profile, label, icon}` | `DEFAULT_TRAVEL_PROFILE` | |
+| Web | `TRAVEL_PROFILES`: `{profile, label, icon}` | `DEFAULT_TRAVEL_PROFILE` | |
+
+```kotlin
+val directions by controller.state.collectAsState()
+TravelProfilePicker(directions.profile, onSelect = controller::setProfile)
+```
+
+```swift
+@State private var profile = TravelProfile.default
+TravelProfilePicker(selection: $profile)
+```
+
+```tsx
+{TRAVEL_PROFILES.map((o) => (
+  <Pressable key={o.profile} onPress={() => setProfile(o.profile)}>
+    <Text>{o.label}</Text>
+  </Pressable>
+))}
+```
+
+The JavaScript `icon` is a [Material Symbols](https://fonts.google.com/icons) name
+(`directions_car`, `two_wheeler`, `directions_walk`, `directions_bike`), the icons Android draws.
+Pass the chosen profile to `route` and to the navigation view: navigation then uses that profile's
+arrival distance and voice-prompt timing (closer to the turn on foot and by bicycle). `truck` is
+still routed by the API but is not one of the options.
+
 ### Turn-by-turn preview (web)
 
 On the web, `map.previewSteps(route)` (or `StepPreview` on your own MapLibre map) steps through a
@@ -166,7 +204,7 @@ preview. It is a preview, not navigation. See "Turn-by-turn preview" in
 ### A directions panel
 
 `DirectionsController` holds the state of a directions panel: start, stops and destination, the
-travel profile, the routes for them (fetched whenever the trip is complete), the picked route, and
+travel profile (`setProfile`, `TravelProfile.DEFAULT` at first; see [Direction options](#direction-options)), the routes for them (fetched whenever the trip is complete), the picked route, and
 filling a point from a map tap. Create it with `Remaply.createDirectionsController()`.
 
 ## Errors

@@ -89,6 +89,7 @@ The full guide: [Getting started on React Native](https://github.com/Remaply-Fij
 | `autocomplete`, `nearbyInArea`, `categories` | Suggestions while typing; a category in a town, island or province; the category codes |
 | `areaOutline`, `outlineBounds` | Fit a province or island on screen |
 | `route` | Routes for car, motorcycle, walking, cycling and truck, with alternatives, stops and turn-by-turn steps |
+| `TRAVEL_PROFILES`, `DEFAULT_TRAVEL_PROFILE` | The direction options of every Remaply app (Drive, Motorcycle, Walk, Cycle) with labels and icon names, for your picker |
 | `useSearch`, `useAutocomplete`, `useDirections` | React hooks over them: debounced search and suggestions as the user types, routes that follow the trip |
 | `RemaplyNavigationView` | The complete navigation screen: maneuver banner, voice, follow camera, speed, rerouting, stops, arrival; progress and rerouting events; simulation |
 
