@@ -69,7 +69,7 @@ android {
 }
 
 dependencies {
-    implementation("com.github.Remaply-Fiji.remaply-maps-sdk:remaply-maps-android:0.7.0")
+    implementation("com.github.Remaply-Fiji.remaply-maps-sdk:remaply-maps-android:0.7.1")
 }
 ```
 

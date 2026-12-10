@@ -6,6 +6,8 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-10
+
 ### Fixed
 
 - Android and iOS: turn-by-turn no longer jumps around with real, noisy GPS (MAP-555). The route
