@@ -6,6 +6,15 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Android and iOS: turn-by-turn no longer jumps around with real, noisy GPS (MAP-555). The route
+  tracker leaves out fixes that are out of order, rougher than 100 m, or further from the last good
+  fix than a car could go. It moves progress to another part of the route only when 3 fixes in a
+  row agree. While off the route, the step, distance and time left stay where the user left it.
+  A GPS that keeps saying the same thing is still followed after 5 fixes. `RouteTracker` has a
+  new `lastGoodFix`, and the navigator uses only accepted fixes for the puck, speed and reroutes.
+
 ## [web-0.6.1] - 2026-12-09
 
 ### Fixed
