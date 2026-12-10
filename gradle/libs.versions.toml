@@ -6,7 +6,7 @@ android-minSdk = "26"
 android-targetSdk = "36"
 kotlin = "2.3.0"
 kotlinx-coroutines = "1.8.1"
-kotlinx-serialization = "1.7.3"
+kotlinx-serialization = "1.13.0"
 ktor = "3.0.3"
 # MapLibre Native for Android. Its HTTP client is OkHttp 4.12, the same one Ktor uses.
 maplibre-android = "13.0.2"
