@@ -8,6 +8,7 @@ import com.remaply.maps.directions.RouteStep
 import com.remaply.maps.directions.TravelProfile
 import com.remaply.maps.geo.Geo
 import com.remaply.maps.geo.LatLon
+import kotlin.math.abs
 
 /**
  * A position from the device (or the simulator). Unknown values are negative, as in CoreLocation,
@@ -53,20 +54,46 @@ data class RouteProgress(
  * Follows a [Route] from location fixes: snaps each fix to the route line, works out the current
  * step, leg and what is left, and decides when the user has left the route or arrived. Pure logic,
  * no timers or I/O, so it is tested with plain fixes (see RouteTrackerTest).
+ *
+ * Real GPS is noisy, so the tracker is careful about what it believes:
+ * - Fixes that arrive out of order, are very inaccurate, or are further from the last good fix
+ *   than a car could go in the time between them are left out: the last progress stands. After
+ *   [MAX_REJECTED_IN_A_ROW] such fixes in a row, the GPS really is somewhere else and is followed.
+ * - Progress moves within a window just behind and ahead of where the user was. A match on another
+ *   part of the route (a GPS gap, or a road that comes back close to itself) is taken only when
+ *   [JUMP_CONFIRM_FIXES] fixes in a row agree on it, and so is moving further ahead than the
+ *   user's speed allows.
+ * - While off the route, progress (step, distance and time left) stays where the user left it.
  */
 class RouteTracker(val route: Route, private val profile: TravelProfile) {
     internal val path = RoutePath(route)
     private var segment: Int? = null
     private var lastAlong = 0.0
+    private var lastOnRouteMs = 0L
     private var offRouteFixes = 0
     private var offRouteSinceMs = 0L
+    private var lastProgress: RouteProgress? = null
+    private var rejectedInARow = 0
+    private var jumpCandidate: PathSnap? = null
+    private var jumpVotes = 0
+
+    /** The last fix progress was worked out from; fixes left out as bad are not. Null before the first. */
+    var lastGoodFix: LocationFix? = null
+        private set
 
     val steps: List<RouteStep> get() = path.steps
 
     fun update(fix: LocationFix): RouteProgress {
-        val snap = path.snap(fix.location, segment, if (fix.speedMps > MIN_SPEED_FOR_COURSE) fix.courseDeg else -1.0)
+        val previous = lastProgress
+        if (previous != null && isBad(fix)) {
+            rejectedInARow++
+            return previous
+        }
+        rejectedInARow = 0
+        val course = if (fix.speedMps > MIN_SPEED_FOR_COURSE) fix.courseDeg else -1.0
         val threshold = offRouteThreshold(fix.accuracyM)
-        val onRoute = snap.distanceM <= threshold
+        val (snap, distanceFromRoute) = match(fix, course, threshold)
+        val onRoute = snap != null
         // Very rough fixes say little about where the user is: do not count them either way.
         val trustworthy = fix.accuracyM < 0 || fix.accuracyM <= MAX_TRUSTED_ACCURACY_M
         if (onRoute) {
@@ -77,12 +104,13 @@ class RouteTracker(val route: Route, private val profile: TravelProfile) {
         }
         val offRoute = offRouteFixes >= OFF_ROUTE_FIXES && fix.timestampMs - offRouteSinceMs >= OFF_ROUTE_MIN_MS
 
-        var along = snap.along
+        var along = snap?.along ?: lastAlong
         // GPS jitter can move a stationary user back a few metres; do not step back for that.
         if (along < lastAlong && lastAlong - along < JITTER_BACK_M) along = lastAlong
-        if (onRoute) {
+        if (snap != null) {
             segment = snap.segment
             lastAlong = along
+            lastOnRouteMs = fix.timestampMs
         }
 
         val stepIndex = path.stepIndexAt(along)
@@ -98,11 +126,11 @@ class RouteTracker(val route: Route, private val profile: TravelProfile) {
             fix.courseDeg >= 0 -> fix.courseDeg
             else -> path.bearingAt(along)
         }
-        return RouteProgress(
+        val progress = RouteProgress(
             position = position,
             bearing = bearing,
             along = along,
-            distanceFromRouteM = snap.distanceM,
+            distanceFromRouteM = distanceFromRoute,
             stepIndex = stepIndex,
             legIndex = path.legIndexAt(along, arrivalDistanceM),
             distanceToNextStepM = distanceToNext,
@@ -111,6 +139,75 @@ class RouteTracker(val route: Route, private val profile: TravelProfile) {
             isOffRoute = offRoute && !hasArrived,
             hasArrived = hasArrived,
         )
+        lastGoodFix = fix
+        lastProgress = progress
+        return progress
+    }
+
+    /**
+     * A fix to leave out: older than the last good one, very inaccurate, or further from it than
+     * [MAX_SPEED_MPS] allows in the time between them. Never more than [MAX_REJECTED_IN_A_ROW] in a
+     * row. Fixes without a time (0) are only judged on accuracy.
+     */
+    private fun isBad(fix: LocationFix): Boolean {
+        val last = lastGoodFix ?: return false
+        val timed = fix.timestampMs > 0 && last.timestampMs > 0
+        if (rejectedInARow >= MAX_REJECTED_IN_A_ROW) return false
+        if (timed && fix.timestampMs < last.timestampMs) return true
+        if (fix.accuracyM > MAX_TRUSTED_ACCURACY_M) return true
+        if (!timed) return false
+        val seconds = (fix.timestampMs - last.timestampMs) / 1000.0
+        if (seconds <= 0) return false
+        val allowed = MAX_SPEED_MPS * seconds + fix.accuracyM.coerceAtLeast(0.0) + last.accuracyM.coerceAtLeast(0.0) + JUMP_SLACK_M
+        if (Geo.distanceM(fix.location, last.location) <= allowed) return false
+        // Far from the last fix, but back near where the user was on the route: the last fixes were
+        // the odd ones out, not this one.
+        if (segment == null) return true
+        if (lastOnRouteMs <= 0 || fix.timestampMs < lastOnRouteMs) return false
+        val sinceOnRoute = (fix.timestampMs - lastOnRouteMs) / 1000.0
+        val allowedFromRoute = MAX_SPEED_MPS * sinceOnRoute + fix.accuracyM.coerceAtLeast(0.0) + JUMP_SLACK_M
+        return Geo.distanceM(fix.location, path.pointAt(lastAlong)) > allowedFromRoute
+    }
+
+    /**
+     * Where [fix] is on the route, or null while it is off the route (or a jump elsewhere on the
+     * route is not confirmed yet); with the distance from the fix to the route.
+     */
+    private fun match(fix: LocationFix, course: Double, threshold: Double): Pair<PathSnap?, Double> {
+        val hint = segment
+        if (hint == null) {
+            val first = path.snapAnywhere(fix.location, course)
+            return (first.takeIf { it.distanceM <= threshold }) to first.distanceM
+        }
+        val near = path.snapNear(fix.location, hint, course)
+        if (near.distanceM <= threshold && near.along - lastAlong <= maxAdvance(fix)) {
+            clearJump()
+            return near to near.distanceM
+        }
+        // Not where the user should be next: maybe somewhere else on the route.
+        val anywhere = if (near.distanceM <= threshold) near else path.snapAnywhere(fix.location, course)
+        if (anywhere.distanceM > threshold) {
+            clearJump()
+            return null to anywhere.distanceM
+        }
+        val candidate = jumpCandidate
+        jumpVotes = if (candidate != null && abs(anywhere.along - candidate.along) <= maxAdvance(fix)) jumpVotes + 1 else 1
+        jumpCandidate = anywhere
+        if (jumpVotes < JUMP_CONFIRM_FIXES) return null to anywhere.distanceM
+        clearJump()
+        return anywhere to anywhere.distanceM
+    }
+
+    /** How far ahead along the route the user can have got since the last fix on the route. */
+    private fun maxAdvance(fix: LocationFix): Double {
+        if (fix.timestampMs <= 0 || lastOnRouteMs <= 0 || fix.timestampMs < lastOnRouteMs) return Double.MAX_VALUE
+        val seconds = (fix.timestampMs - lastOnRouteMs) / 1000.0
+        return MAX_SPEED_MPS * seconds + fix.accuracyM.coerceAtLeast(0.0) + JUMP_SLACK_M
+    }
+
+    private fun clearJump() {
+        jumpCandidate = null
+        jumpVotes = 0
     }
 
     /** The line still to drive from [along]. */
@@ -149,5 +246,11 @@ class RouteTracker(val route: Route, private val profile: TravelProfile) {
         const val JITTER_BACK_M = 20.0
         const val ARRIVAL_M = 25.0
         const val MIN_SPEED_FOR_COURSE = 2.0
+
+        /** Faster than any car on the road (250 km/h): further than this between fixes is a GPS jump. */
+        const val MAX_SPEED_MPS = 70.0
+        const val JUMP_SLACK_M = 30.0
+        const val MAX_REJECTED_IN_A_ROW = 5
+        const val JUMP_CONFIRM_FIXES = 3
     }
 }

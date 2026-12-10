@@ -91,15 +91,31 @@ internal class RoutePath(route: Route) {
         if (points.size < 2) {
             return PathSnap(0, 0.0, points.firstOrNull()?.let { Geo.distanceM(p, it) } ?: Double.MAX_VALUE)
         }
-        val lastSegment = points.size - 2
-        if (hint == null) return bestIn(p, 0, lastSegment, courseDeg)
-        val from = (hint - 3).coerceAtLeast(0)
-        var to = hint.coerceAtMost(lastSegment)
-        while (to < lastSegment && (cumulative[to + 1] - cumulative[hint.coerceAtMost(lastSegment)] < WINDOW_AHEAD_M || to - hint < 5)) to++
-        val local = bestIn(p, from, to, courseDeg)
+        if (hint == null) return snapAnywhere(p, courseDeg)
+        val local = snapNear(p, hint, courseDeg)
         if (local.distanceM <= FAR_FROM_WINDOW_M) return local
-        val global = bestIn(p, 0, lastSegment, courseDeg)
+        val global = snapAnywhere(p, courseDeg)
         return if (global.distanceM < local.distanceM - 20) global else local
+    }
+
+    /**
+     * Snap [p] within the window around [hint] (the segment of the previous fix): a short way back
+     * and [WINDOW_AHEAD_M] ahead. Never jumps to another part of the route.
+     */
+    fun snapNear(p: LatLon, hint: Int, courseDeg: Double = -1.0): PathSnap {
+        if (points.size < 2) return snap(p, null, courseDeg)
+        val lastSegment = points.size - 2
+        val start = hint.coerceIn(0, lastSegment)
+        val from = (start - 3).coerceAtLeast(0)
+        var to = start
+        while (to < lastSegment && (cumulative[to + 1] - cumulative[start] < WINDOW_AHEAD_M || to - start < 5)) to++
+        return bestIn(p, from, to, courseDeg)
+    }
+
+    /** Snap [p] to the closest point of the whole line. */
+    fun snapAnywhere(p: LatLon, courseDeg: Double = -1.0): PathSnap {
+        if (points.size < 2) return snap(p, null, courseDeg)
+        return bestIn(p, 0, points.size - 2, courseDeg)
     }
 
     /** The point [along] metres from the start. */

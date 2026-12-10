@@ -253,8 +253,11 @@ class RemaplyNavigator(
         val current = _state.value
         if (!current.isActive || current.status == NavigationStatus.ARRIVED) return
         val tracker = tracker ?: return
-        lastFix = fix
         val progress = tracker.update(fix)
+        // A fix the tracker left out (stale, very rough, a GPS jump) neither moves the puck nor
+        // becomes the start of a new route.
+        val good = tracker.lastGoodFix ?: fix
+        lastFix = good
         lastAlong = progress.along
         val steps = tracker.steps
 
@@ -281,7 +284,7 @@ class RemaplyNavigator(
         val then = if (next != null) steps.getOrNull(nextIndex + 1) else null
         // The "arrived at stop" card stays until the user has driven on 50 m.
         if (reachedStop != null && progress.distanceToNextStepM < stepLength(tracker, progress.stepIndex) - 50) reachedStop = null
-        val speedKmh = if (fix.speedMps >= 0) fix.speedMps * 3.6 else -1.0
+        val speedKmh = if (good.speedMps >= 0) good.speedMps * 3.6 else -1.0
 
         if (progress.hasArrived) {
             simulation?.cancel()
@@ -289,7 +292,7 @@ class RemaplyNavigator(
             _state.value = current.copy(
                 status = NavigationStatus.ARRIVED,
                 destinations = destinations.takeLast(1),
-                puck = MapPuck(progress.position, progress.bearing, fix.accuracyM, fix.speedMps.takeIf { it >= 0 }),
+                puck = MapPuck(progress.position, progress.bearing, good.accuracyM, good.speedMps.takeIf { it >= 0 }),
                 remainingLine = emptyList(),
                 distanceRemainingM = 0.0,
                 durationRemainingS = 0.0,
@@ -307,7 +310,7 @@ class RemaplyNavigator(
             return
         }
 
-        prompts?.promptFor(progress, steps, { stepLength(tracker, it) }, fix.speedMps)?.let(::say)
+        prompts?.promptFor(progress, steps, { stepLength(tracker, it) }, good.speedMps)?.let(::say)
 
         _state.value = current.copy(
             destinations = destinations,
@@ -320,14 +323,14 @@ class RemaplyNavigator(
             distanceRemainingM = progress.distanceRemainingM,
             durationRemainingS = progress.durationRemainingS,
             speedKmh = speedKmh,
-            puck = MapPuck(progress.position, progress.bearing, fix.accuracyM, fix.speedMps.takeIf { it >= 0 }),
+            puck = MapPuck(progress.position, progress.bearing, good.accuracyM, good.speedMps.takeIf { it >= 0 }),
             remainingLine = tracker.remainingLine(progress.along),
             isOffRoute = progress.isOffRoute,
             isWaitingForLocation = false,
             reachedStop = reachedStop,
         )
 
-        if (progress.isOffRoute) maybeReroute(fix)
+        if (progress.isOffRoute) maybeReroute(good)
     }
 
     private fun maybeReroute(fix: LocationFix) {

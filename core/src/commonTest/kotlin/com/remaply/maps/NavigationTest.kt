@@ -103,6 +103,92 @@ class RouteTrackerTest {
         assertEquals(ahead.along, jittered.along)
         assertTrue(Geo.distanceM(ahead.position, jittered.position) < 0.5)
     }
+
+    /** 40 simulated fixes along the Suva route, one a second: the tracker and the last progress. */
+    private fun driving(): Triple<RouteTracker, RouteSimulator, com.remaply.maps.navigation.RouteProgress> {
+        val tracker = RouteTracker(suvaRoute(), TravelProfile.CAR)
+        val simulator = RouteSimulator(suvaRoute())
+        tracker.update(simulator.start())
+        var last = tracker.update(simulator.next())
+        repeat(39) { last = tracker.update(simulator.next()) }
+        return Triple(tracker, simulator, last)
+    }
+
+    @Test
+    fun aGpsJumpFarFromTheLastFixIsIgnored() {
+        val (tracker, simulator, before) = driving()
+        val good = tracker.lastGoodFix!!
+        // 1 s later, 600 m away: no car does that.
+        val jump = tracker.update(good.copy(lat = good.lat + 0.0055, timestampMs = good.timestampMs + 1_000))
+        assertEquals(before, jump)
+        assertEquals(good, tracker.lastGoodFix)
+        // The next real fix carries on from where the user was.
+        val next = tracker.update(simulator.next())
+        assertTrue(next.along > before.along && next.along - before.along < 40, "along ${before.along} -> ${next.along}")
+    }
+
+    @Test
+    fun aVeryInaccurateFixIsIgnored() {
+        val (tracker, _, before) = driving()
+        val good = tracker.lastGoodFix!!
+        val rough = tracker.update(good.copy(lat = good.lat + 0.001, accuracyM = 350.0, timestampMs = good.timestampMs + 1_000))
+        assertEquals(before, rough)
+    }
+
+    @Test
+    fun anOlderFixArrivingLateIsIgnored() {
+        val (tracker, _, before) = driving()
+        val good = tracker.lastGoodFix!!
+        val behind = tracker.path.pointAt(before.along - 60)
+        val stale = tracker.update(LocationFix(behind.lat, behind.lon, accuracyM = 5.0, timestampMs = good.timestampMs - 5_000))
+        assertEquals(before, stale)
+    }
+
+    @Test
+    fun aRunOfFixesSomewhereElseIsFollowedInTheEnd() {
+        val (tracker, _, before) = driving()
+        val good = tracker.lastGoodFix!!
+        var last = before
+        // The GPS insists, fix after fix: after a few it is believed (and the route left).
+        repeat(8) { i ->
+            last = tracker.update(good.copy(lat = good.lat + 0.0055, timestampMs = good.timestampMs + 1_000L * (i + 1)))
+        }
+        assertTrue(Geo.distanceM(last.position, LatLon(good.lat + 0.0055, good.lon)) < 1)
+        assertTrue(last.isOffRoute)
+    }
+
+    @Test
+    fun whileOffTheRouteProgressStaysWhereTheUserLeftIt() {
+        val (tracker, _, before) = driving()
+        val good = tracker.lastGoodFix!!
+        // ~150 m beside the road, away from every part of the route.
+        repeat(4) { i ->
+            val off = tracker.update(good.copy(lat = good.lat + 0.0014, lon = good.lon + 0.0008, timestampMs = good.timestampMs + 3_000L * (i + 1)))
+            if (off.distanceFromRouteM > 60) {
+                assertEquals(before.along, off.along)
+                assertEquals(before.stepIndex, off.stepIndex)
+            }
+        }
+    }
+
+    @Test
+    fun aMatchFurtherAlongTheRouteAfterAGpsGapNeedsSeveralFixes() {
+        val (tracker, _, before) = driving()
+        val good = tracker.lastGoodFix!!
+        // A minute without GPS (a tunnel, a car park), then fixes 1.2 km further along the route.
+        val target = before.along + 1_200
+        val first = tracker.path.pointAt(target)
+        val gapEnd = good.timestampMs + 60_000
+        val one = tracker.update(LocationFix(first.lat, first.lon, accuracyM = 5.0, speedMps = 10.0, timestampMs = gapEnd))
+        assertEquals(before.along, one.along, "one fix does not move progress 1.2 km")
+        var last = one
+        for (i in 1..2) {
+            val p = tracker.path.pointAt(target + 10.0 * i)
+            last = tracker.update(LocationFix(p.lat, p.lon, accuracyM = 5.0, speedMps = 10.0, timestampMs = gapEnd + 1_000L * i))
+        }
+        assertTrue(abs(last.along - (target + 20)) < 5, "along ${last.along}, want ${target + 20}")
+        assertFalse(last.isOffRoute)
+    }
 }
 
 class VoicePromptsTest {
