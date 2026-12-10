@@ -11,8 +11,8 @@
 import Foundation
 import PackageDescription
 
-let coreVersion = "0.7.0"
-let coreChecksum = "4ce6fe3d4792b72a41d71a2841287a6b884196270718060815e014e605433107"
+let coreVersion = "0.7.1"
+let coreChecksum = "7019b3d2c13915cd9cf380661eddbca78a7bf8993fc27168a18b58b3196d5db4"
 
 // SDK development: scripts/build-xcframework.sh builds the core into ios/Frameworks (git-ignored),
 // and the package then uses that copy instead of the released one.
