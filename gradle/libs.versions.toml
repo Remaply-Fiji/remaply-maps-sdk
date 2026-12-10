@@ -11,7 +11,7 @@ ktor = "3.0.3"
 # MapLibre Native for Android. Its HTTP client is OkHttp 4.12, the same one Ktor uses.
 maplibre-android = "13.0.2"
 okhttp = "4.12.0"
-compose-bom = "2026.02.01"
+compose-bom = "2026.12.00"
 # The last version: material icons are no longer in the Compose BOM.
 compose-material-icons = "1.7.8"
 androidx-activity = "1.12.2"
