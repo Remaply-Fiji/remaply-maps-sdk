@@ -112,11 +112,11 @@ class RemaplyHazards internal constructor(private val client: RemaplyClient) {
     @Throws(Exception::class)
     suspend fun vote(hazardId: String, vote: HazardVote): HazardVoteResult {
         val body = buildJsonObject {
-            put("vote", vote.value)
+            put("vote", vote.score)
             put("device_id", deviceId)
         }
         val result = client.post("/v1/hazards/$hazardId/votes", body, userHeaders(), VoteResponse.serializer())
-        return HazardVoteResult(result.confirmCount, result.refuteCount, HazardVote.fromValue(result.myVote) ?: vote)
+        return HazardVoteResult(result.confirmCount, result.refuteCount, HazardVote.fromScore(result.myVote) ?: vote)
     }
 
     private suspend fun userHeaders(): Map<String, String> {

@@ -46,13 +46,16 @@ enum class HazardSubtype(val value: String, val type: HazardType, val label: Str
     }
 }
 
-/** A driver's answer to "is it still there?". */
-enum class HazardVote(val value: Int) {
+/**
+ * A driver's answer to "is it still there?". [score] is what the API sends: 1 or -1. (Not named
+ * `value`: an Int `value` would make Kotlin/Native rename `StateFlow.value` for Swift.)
+ */
+enum class HazardVote(val score: Int) {
     STILL_THERE(1),
     NOT_THERE(-1);
 
     companion object {
-        fun fromValue(value: Int?): HazardVote? = entries.firstOrNull { it.value == value }
+        fun fromScore(score: Int?): HazardVote? = entries.firstOrNull { it.score == score }
     }
 }
 
@@ -87,7 +90,7 @@ data class Hazard(
 
     val location: LatLon get() = LatLon(lat, lng)
 
-    val myVote: HazardVote? get() = HazardVote.fromValue(myVoteValue)
+    val myVote: HazardVote? get() = HazardVote.fromScore(myVoteValue)
 
     val isFromPartner: Boolean get() = source == "partner"
 
@@ -104,7 +107,7 @@ data class Hazard(
 
     /** A copy with the counts and the caller's vote from [result]. */
     fun withVote(result: HazardVoteResult): Hazard =
-        copy(confirmCount = result.confirmCount, refuteCount = result.refuteCount, myVoteValue = result.myVote.value)
+        copy(confirmCount = result.confirmCount, refuteCount = result.refuteCount, myVoteValue = result.myVote.score)
 }
 
 /** The counts after a vote. */

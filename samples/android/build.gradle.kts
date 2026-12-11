@@ -8,10 +8,16 @@ plugins {
 
 // The Remaply API key: the REMAPLY_API_KEY environment variable, else REMAPLY_API_KEY in
 // local.properties (git-ignored). This is all an app needs to set up; see docs/api-key.md.
-val remaplyApiKey: String = System.getenv("REMAPLY_API_KEY")
+fun localSetting(name: String): String = System.getenv(name)
     ?: rootProject.file("local.properties").takeIf { it.exists() }
-        ?.let { file -> Properties().apply { file.inputStream().use(::load) }.getProperty("REMAPLY_API_KEY") }
+        ?.let { file -> Properties().apply { file.inputStream().use(::load) }.getProperty(name) }
     ?: ""
+
+val remaplyApiKey: String = localSetting("REMAPLY_API_KEY")
+
+// Optional, for development: another Remaply API, e.g. staging or http://10.0.2.2:8000 (a local
+// API on this computer, from the emulator). Empty: the production API.
+val remaplyApiBaseUrl: String = localSetting("REMAPLY_API_BASE_URL")
 
 android {
     namespace = "com.remaply.maps.sample"
@@ -23,12 +29,17 @@ android {
         versionCode = 1
         versionName = project.version.toString()
         manifestPlaceholders["REMAPLY_API_KEY"] = remaplyApiKey
+        buildConfigField("String", "REMAPLY_API_KEY", "\"$remaplyApiKey\"")
+        buildConfigField("String", "REMAPLY_API_BASE_URL", "\"$remaplyApiBaseUrl\"")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 kotlin {

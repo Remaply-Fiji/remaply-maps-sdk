@@ -67,6 +67,22 @@ import com.remaply.maps.directions.Route
 import com.remaply.maps.directions.TravelProfile
 import com.remaply.maps.directions.Waypoint
 import com.remaply.maps.directions.directionsErrorMessage
+import com.remaply.maps.hazards.Hazard
+import com.remaply.maps.hazards.HazardSubtype
+import com.remaply.maps.hazards.HazardType
+import com.remaply.maps.hazards.HazardVote
+import com.remaply.maps.hazards.hazardErrorMessage
+import com.remaply.maps.compose.internal.HazardAlertCard
+import com.remaply.maps.compose.internal.MapRoundButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ReportProblem
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.remaply.maps.geo.LatLon
 import com.remaply.maps.map.MapMarker
 import com.remaply.maps.map.MapRoute
@@ -98,6 +114,11 @@ import kotlinx.coroutines.CancellationException
  * @param backgroundNavigation keep guiding while the app is in the background (screen off, another
  *   app open), with a notification showing the next turn. Needs location permission; on Android
  *   13+ the screen also asks to show notifications.
+ * @param hazards show drivers' hazard reports on the route and warn about them (speed cameras,
+ *   police...). The key needs the `hazards` scope; without it the screen carries on without them.
+ * @param hazardReporting show a button to report a hazard where the driver is. The key needs the
+ *   `hazards_write` scope.
+ * @param onHazardReported the user reported [Hazard]: for apps that thank or reward them.
  */
 @Composable
 fun RemaplyNavigationView(
@@ -110,6 +131,9 @@ fun RemaplyNavigationView(
     onArrive: () -> Unit = {},
     onStateChange: ((NavigationState) -> Unit)? = null,
     backgroundNavigation: Boolean = true,
+    hazards: Boolean = true,
+    hazardReporting: Boolean = true,
+    onHazardReported: ((Hazard) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val needsLocation = !(simulate && origin != null)
@@ -154,7 +178,7 @@ fun RemaplyNavigationView(
         needsLocation && denied -> Setup.Failed("Navigation needs your location. Allow location access in Settings.")
         else -> setup
     }
-    NavigationScreen(navigator, state, trip, current, modifier, onExit, onArrive, onRetry = { attempt++ })
+    NavigationScreen(navigator, state, trip, current, modifier, onExit, onArrive, onRetry = { attempt++ }, HazardOptions(hazards, hazardReporting, onHazardReported))
 }
 
 /**
@@ -173,6 +197,9 @@ fun RemaplyNavigationView(
     onArrive: () -> Unit = {},
     onStateChange: ((NavigationState) -> Unit)? = null,
     backgroundNavigation: Boolean = true,
+    hazards: Boolean = true,
+    hazardReporting: Boolean = true,
+    onHazardReported: ((Hazard) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(hasLocationPermission(context)) }
@@ -191,7 +218,7 @@ fun RemaplyNavigationView(
         if (wanted.isNotEmpty()) launcher.launch(wanted)
     }
     LaunchedEffect(granted) { if (granted) NavigationSession.startLocation(context) }
-    NavigationScreen(navigator, state, trip, Setup.Ready, modifier, onExit, onArrive, onRetry = {})
+    NavigationScreen(navigator, state, trip, Setup.Ready, modifier, onExit, onArrive, onRetry = {}, HazardOptions(hazards, hazardReporting, onHazardReported))
 }
 
 /** Calls [onStateChange] with each new state, from the composition. */
@@ -200,6 +227,8 @@ private fun ReportState(state: NavigationState, onStateChange: ((NavigationState
     val latest = rememberUpdatedState(onStateChange)
     LaunchedEffect(state) { latest.value?.invoke(state) }
 }
+
+private class HazardOptions(val shown: Boolean, val reporting: Boolean, val onReported: ((Hazard) -> Unit)?)
 
 private sealed interface Setup {
     data object Locating : Setup
@@ -276,8 +305,47 @@ private fun NavigationScreen(
     onExit: () -> Unit,
     onArrive: () -> Unit,
     onRetry: () -> Unit,
+    hazardOptions: HazardOptions,
 ) {
     val style = rememberMapStyle()
+    LaunchedEffect(hazardOptions.shown) { navigator.showsHazards = hazardOptions.shown }
+    val scope = rememberCoroutineScope()
+    var reporting by remember { mutableStateOf(false) }
+    var selectedHazard by remember { mutableStateOf<String?>(null) }
+    var dismissedAlert by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(notice) { if (notice != null) { delay(3_000); notice = null } }
+    val onReported = rememberUpdatedState(hazardOptions.onReported)
+    fun report(type: HazardType, subtype: HazardSubtype?) {
+        reporting = false
+        val puck = state.puck ?: return
+        scope.launch {
+            notice = try {
+                val hazard = Remaply.hazards.report(type, subtype, puck.location, puck.bearing.takeIf { it >= 0 })
+                navigator.updateHazard(hazard.id, hazard)
+                onReported.value?.invoke(hazard)
+                "Reported. Thanks for keeping drivers safe."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                hazardErrorMessage(e)
+            }
+        }
+    }
+    fun vote(hazard: Hazard, vote: HazardVote) {
+        scope.launch {
+            try {
+                val result = Remaply.hazards.vote(hazard.id, vote)
+                // "Not there" from enough drivers clears it on the server; here it goes at once.
+                navigator.updateHazard(hazard.id, if (vote == HazardVote.NOT_THERE) null else hazard.withVote(result))
+                notice = "Thanks!"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                notice = hazardErrorMessage(e)
+            }
+        }
+    }
     var following by remember { mutableStateOf(true) }
     var exited by remember { mutableStateOf(false) }
     val exit = rememberUpdatedState {
@@ -317,6 +385,8 @@ private fun NavigationScreen(
             navigating = true,
             contentPadding = PaddingValues(top = top, bottom = bottom),
             onUserGesture = { if (!arrived) following = false },
+            hazards = if (hazardOptions.shown) state.hazardsAhead.map { it.hazard } else emptyList(),
+            onHazardClick = { selectedHazard = it.id },
         )
 
         if (setup !is Setup.Ready) {
@@ -339,6 +409,56 @@ private fun NavigationScreen(
             }
             if (!following) {
                 RecenterButton({ following = true }, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottom + 28.dp))
+            }
+            if (hazardOptions.reporting && state.puck != null) {
+                MapRoundButton(
+                    Icons.Filled.ReportProblem,
+                    contentDescription = "Report a hazard",
+                    onClick = { reporting = true },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = top + 86.dp, end = 16.dp),
+                )
+            }
+            // Below the banner, not counted in its size, so a warning does not move the camera.
+            val alert = state.hazardAlert?.takeIf { hazardOptions.shown && it.hazard.hazard.id != dismissedAlert }
+            if (alert != null) {
+                HazardAlertCard(
+                    alert.hazard,
+                    onVote = { vote(alert.hazard.hazard, it); dismissedAlert = alert.hazard.hazard.id },
+                    onDismiss = { dismissedAlert = alert.hazard.hazard.id },
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = top, start = 12.dp, end = 86.dp),
+                )
+            }
+            val selected = selectedHazard?.let { id -> state.hazardsAhead.firstOrNull { it.hazard.id == id } }
+            if (selected != null) {
+                HazardDetailCard(
+                    selected.hazard,
+                    onVote = { vote(selected.hazard, it); selectedHazard = null },
+                    onClose = { selectedHazard = null },
+                    distanceM = selected.distanceM,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = bottom + 12.dp),
+                )
+            }
+            notice?.let {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    shadowElevation = 6.dp,
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 16.dp, start = 24.dp, end = 24.dp),
+                ) { Text(it, Modifier.padding(horizontal = 18.dp, vertical = 10.dp), fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        if (reporting) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { reporting = false },
+            )
+            Surface(
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            ) {
+                HazardReportPicker(onReport = ::report, onDismiss = { reporting = false }, modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars))
             }
         }
         style.errorMessage?.let { MapErrorCard(it, Modifier.align(Alignment.Center)) }

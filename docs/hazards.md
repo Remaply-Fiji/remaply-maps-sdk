@@ -9,8 +9,43 @@ Your API key needs the **`hazards`** scope to read hazards, and **`hazards_write
 vote. Ask for them in Remaply Console. Without `hazards`, navigation and maps carry on without
 hazards and show no error.
 
-> This page covers the shared core: the data and the logic. Map layers and a ready-made report
-> sheet for Android and iOS are coming next.
+## On the map and in navigation (Android and iOS)
+
+The navigation screen shows hazards by itself:
+- pins for hazards on the route ahead, with Remaply's badge for each type;
+- a warning card under the maneuver banner, with "Still there / Not there" buttons (not for speed
+  cameras);
+- a report button that opens the report picker. The picker shows big tiles, a subtype step for
+  traffic and hazards, and a confirm step for speed cameras;
+- a details card when a pin is tapped.
+
+Turn parts off with `hazards = false` / `hazards: false`, or `hazardReporting = false`.
+`onHazardReported` tells you when the user reported one.
+
+```kotlin
+// Android
+RemaplyNavigationView(destination, onExit = { ... }, hazardReporting = true, onHazardReported = { hazard -> ... })
+
+// A browse map with hazards: keep the controller to add or update hazards.
+val hazards = rememberHazardMapController()
+RemaplyMap(hazards = hazards, onHazardClick = { selected = it })
+```
+
+```swift
+// iOS
+RemaplyNavigationView(destination: destination, hazardReporting: true, onExit: { ... }, onHazardReported: { hazard in ... })
+
+@StateObject private var hazards = HazardMapModel()
+RemaplyMapView(hazards: hazards, onHazardTap: { selected = $0 })
+```
+
+To build your own screens, use these pieces:
+- **`HazardReportPicker`:** the tiles and steps; you send the report.
+- **`HazardDetailCard`:** what, when, how many confirmed, and the vote buttons.
+- **The badges:** `hazardIconRes(type, subtype)` / `Hazard.iconRes` on Android, and
+  `hazardIcon(type:subtype:)` / `Hazard.icon` on iOS.
+
+Unconfirmed partner reports are drawn faded.
 
 ## Read, report, vote
 
