@@ -44,6 +44,16 @@ internal actual object PlatformEnvironment {
 
     actual fun identityHeaders(): Map<String, String> = identity
 
+    private val preferences by lazy { context?.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE) }
+
+    actual fun storedString(key: String): String? = preferences?.getString(key, null)
+
+    actual fun storeString(key: String, value: String) {
+        preferences?.edit()?.putString(key, value)?.apply()
+    }
+
+    private const val PREFERENCES = "com.remaply.maps"
+
     /** The `<meta-data>` the SDK's manifest declares, filled from the app's `REMAPLY_API_KEY` placeholder. */
     const val API_KEY_META_DATA = "com.remaply.maps.API_KEY"
 

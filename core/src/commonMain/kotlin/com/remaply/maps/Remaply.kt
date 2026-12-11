@@ -9,6 +9,8 @@ import com.remaply.maps.api.isSecretKey
 import com.remaply.maps.api.validatedApiBaseUrl
 import com.remaply.maps.directions.DirectionsController
 import com.remaply.maps.directions.RemaplyDirections
+import com.remaply.maps.hazards.HazardMapController
+import com.remaply.maps.hazards.RemaplyHazards
 import com.remaply.maps.map.MapStyleController
 import com.remaply.maps.map.MapSettings
 import com.remaply.maps.map.MapStyleLoader
@@ -111,11 +113,23 @@ object Remaply {
     /** Routes between places, with turn-by-turn steps. */
     val directions: RemaplyDirections by lazy { RemaplyDirections(client) }
 
+    /**
+     * Hazards drivers report: nearby, report and vote. Set `hazards.userTokenProvider` to report
+     * as the signed-in user. The key needs the `hazards` scope (and `hazards_write` to report).
+     */
+    val hazards: RemaplyHazards by lazy { RemaplyHazards(client) }
+
     /** Loads the map style for map views. */
     val mapStyle: MapStyleLoader by lazy { MapStyleLoader(client) }
 
     /** A new turn-by-turn navigation session. Call `close()` on it when done. */
-    fun createNavigator(): RemaplyNavigator = RemaplyNavigator(directions, search)
+    fun createNavigator(): RemaplyNavigator = RemaplyNavigator(directions, search, hazards)
+
+    /** Hazards for a browse map, fetched as the camera moves. Call `close()` on it when done. */
+    fun createHazardMapController(): HazardMapController {
+        val start = kotlin.time.TimeSource.Monotonic.markNow()
+        return HazardMapController(hazards) { start.elapsedNow().inWholeMilliseconds }
+    }
 
     /** A search box's state: debounced search as the user types. Call `close()` on it when done. */
     fun createSearchController(limit: Int): SearchController = SearchController(search, limit)
@@ -199,4 +213,9 @@ internal expect object PlatformEnvironment {
     fun apiKey(): String?
 
     fun identityHeaders(): Map<String, String>
+
+    /** A small value the SDK keeps across launches (the hazards' device ID). Null if none. */
+    fun storedString(key: String): String?
+
+    fun storeString(key: String, value: String)
 }

@@ -6,6 +6,22 @@ All notable changes to the Remaply Maps SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Hazards in the shared core, for Android and iOS (MAP-562). Drivers' reports of police, speed
+  cameras, accidents, flooding, traffic, road closures, blocked lanes and road hazards, served by
+  the Platform API's `/v1/hazards`. See [docs/hazards.md](docs/hazards.md).
+  - `Remaply.hazards`: `nearby`, `report` and `vote`. The device ID is kept across launches, and
+    `userTokenProvider` ties reports to your app's signed-in user.
+  - The navigator fetches hazards around the driver and puts the ones on the route ahead in
+    `NavigationState.hazardsAhead`. It warns about speed cameras at 200, 100 and 50 m and other
+    hazards at 500 m, through `hazardListener` and speech (`speaksHazards`). `showsHazards`
+    turns hazards off. Without the `hazards` scope, navigation carries on without them.
+  - `Remaply.createHazardMapController()`: hazards for a browse map, fetched only when the
+    camera needs them.
+  - `RouteHazards.summary`: "Police reported on this route", for route pickers.
+- `RemaplyClient` can POST JSON, and can send headers on a single request.
+
 ## [0.7.1] - 2026-12-10
 
 ### Fixed

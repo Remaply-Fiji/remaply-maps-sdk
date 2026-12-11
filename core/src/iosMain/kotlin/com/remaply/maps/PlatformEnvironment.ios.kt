@@ -5,6 +5,7 @@ package com.remaply.maps
 
 import platform.Foundation.NSBundle
 import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSUserDefaults
 
 internal actual object PlatformEnvironment {
     actual val platformName: String = "ios"
@@ -22,6 +23,15 @@ internal actual object PlatformEnvironment {
 
     actual fun identityHeaders(): Map<String, String> =
         NSBundle.mainBundle.bundleIdentifier?.let { mapOf("X-Ios-Bundle-Identifier" to it) } ?: emptyMap()
+
+    actual fun storedString(key: String): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey("$DEFAULTS_PREFIX$key")
+
+    actual fun storeString(key: String, value: String) {
+        NSUserDefaults.standardUserDefaults.setObject(value, forKey = "$DEFAULTS_PREFIX$key")
+    }
+
+    private const val DEFAULTS_PREFIX = "com.remaply.maps."
 
     private fun String.clean(): String? = trim().trim('"').takeUnless { it.isEmpty() || it.startsWith("$(") }
 
