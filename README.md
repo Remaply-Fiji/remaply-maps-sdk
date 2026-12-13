@@ -34,6 +34,7 @@ RemaplyNavigationView(
 | **Search** | Places and addresses as you type, biased to a location; nearby search by category |
 | **Directions** | Routes for car, motorcycle, walking, cycling and truck, with alternatives, stops and turn-by-turn steps. The four [direction options](docs/search-and-directions.md#direction-options) (Drive, Motorcycle, Walk, Cycle) and a ready-made picker, the same on every platform |
 | **Navigation** | A complete navigation screen: maneuver banner with the next road and the turn after it, spoken instructions, a camera that follows the user, speed, automatic rerouting, multi-stop trips, arrival, and guidance in the background (screen locked, another app open). Or the navigation engine alone, to build your own UI |
+| **Hazards** | Police, speed cameras, accidents and other hazards drivers report: read, report and vote, with warnings on the route during navigation ([docs](docs/hazards.md)). Needs the `hazards` scope |
 | **Simulation** | Drive any route without GPS, for demos and testing |
 
 The map, search, directions and navigation logic is written once in Kotlin Multiplatform and shared

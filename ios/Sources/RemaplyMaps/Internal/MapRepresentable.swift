@@ -33,6 +33,10 @@ struct MapRepresentable: UIViewRepresentable {
     var onCameraIdle: ((MapCamera) -> Void)?
     /// The user moved the map by hand: for leaving the follow camera.
     var onUserGesture: (() -> Void)?
+    var hazards: [Hazard] = []
+    var onHazardTap: ((Hazard) -> Void)?
+    /// The camera stopped: its centre, zoom, and how far (km) the screen's corners reach.
+    var onViewportIdle: ((LatLon, Double, Double) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -74,6 +78,7 @@ struct MapRepresentable: UIViewRepresentable {
         private var following = false
         private var appliedMarkers: [MapMarker] = []
         private var appliedRoutes: [MapRoute] = []
+        private var appliedHazards: [Hazard] = []
         private var appliedPuck: MapPuck?
         // The puck glides between fixes (see `PuckAnimator`), drawn by a display link while it moves.
         private let puckAnimator = PuckAnimator(
@@ -117,6 +122,7 @@ struct MapRepresentable: UIViewRepresentable {
         private func apply(_ props: MapRepresentable, to view: MLNMapView) {
             if props.markers != appliedMarkers { setMarkers(props.markers); appliedMarkers = props.markers }
             if props.routes != appliedRoutes { setRoutes(props.routes); appliedRoutes = props.routes }
+            if props.hazards != appliedHazards { setHazards(props.hazards); appliedHazards = props.hazards }
             // For a new puck, the length of its glide; for the same one, what is left of it.
             let glideMs = puckAnimator.update(puck: props.puck, nowMs: Self.nowMs())
             let puckChanged = props.puck != appliedPuck
@@ -253,6 +259,22 @@ struct MapRepresentable: UIViewRepresentable {
             source(Ids.routes)?.shape = MLNShapeCollectionFeature(shapes: features)
         }
 
+        /// Hazard pins: each type's badge, faded while a partner report is unconfirmed.
+        private func setHazards(_ hazards: [Hazard]) {
+            guard let style = mapView?.style else { return }
+            let features: [MLNPointFeature] = hazards.map { hazard in
+                let image = Ids.hazardImagePrefix + hazardIconName(type: hazard.type, subtype: hazard.subtype)
+                if style.image(forName: image) == nil {
+                    style.setImage(MapImages.hazard(hazard.icon), forName: image)
+                }
+                let feature = MLNPointFeature()
+                feature.coordinate = hazard.location.coordinate
+                feature.attributes = ["id": hazard.id, "image": image, "confirmed": hazard.confirmed]
+                return feature
+            }
+            source(Ids.hazards)?.shape = MLNShapeCollectionFeature(shapes: features)
+        }
+
         private static func nowMs() -> Int64 { Int64(CACurrentMediaTime() * 1000) }
 
         /// Draw the puck where its glide is now, and keep the display link running while it moves.
@@ -305,6 +327,8 @@ struct MapRepresentable: UIViewRepresentable {
             style.addSource(routes)
             style.addSource(markers)
             style.addSource(puck)
+            let hazards = MLNShapeSource(identifier: Ids.hazards, shape: nil, options: nil)
+            style.addSource(hazards)
 
             // Route lines under the first label layer, so street names stay readable, as in the web app.
             let casing = MLNLineStyleLayer(identifier: Ids.routeCasing, source: routes)
@@ -322,6 +346,15 @@ struct MapRepresentable: UIViewRepresentable {
                     style.addLayer(layer)
                 }
             }
+
+            // Hazards above the route, below the trip's own markers and the puck.
+            let hazardPins = MLNSymbolStyleLayer(identifier: Ids.hazardPins, source: hazards)
+            hazardPins.iconImageName = NSExpression(forKeyPath: "image")
+            hazardPins.iconOpacity = NSExpression(format: "TERNARY(confirmed == YES, 1, 0.55)")
+            hazardPins.iconPitchAlignment = NSExpression(forConstantValue: "viewport")
+            hazardPins.iconAllowsOverlap = NSExpression(forConstantValue: true)
+            hazardPins.iconIgnoresPlacement = NSExpression(forConstantValue: true)
+            style.addLayer(hazardPins)
 
             // Start and stops: rings, so they read differently from the destination pin.
             let rings = MLNCircleStyleLayer(identifier: Ids.markerRings, source: markers)
@@ -361,6 +394,7 @@ struct MapRepresentable: UIViewRepresentable {
             styleReady = true
             appliedMarkers = []
             appliedRoutes = []
+            appliedHazards = []
             appliedPuck = nil
             puckNeedsDraw = true
             appliedAreaOutlineId = nil
@@ -376,12 +410,19 @@ struct MapRepresentable: UIViewRepresentable {
 
         func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
             let center = mapView.centerCoordinate
+            let centre = LatLon(lat: center.latitude, lon: Geo.shared.wrapLon(lon: center.longitude))
             props?.onCameraIdle?(MapCamera(
-                center: LatLon(lat: center.latitude, lon: Geo.shared.wrapLon(lon: center.longitude)),
+                center: centre,
                 zoom: mapView.zoomLevel,
                 bearing: mapView.direction,
                 pitch: Double(mapView.camera.pitch)
             ))
+            if let onViewportIdle = props?.onViewportIdle {
+                // How far the screen's corners reach: what a hazard fetch must cover.
+                let corner = mapView.convert(CGPoint.zero, toCoordinateFrom: mapView)
+                let radiusKm = Geo.shared.distanceM(a: centre, b: LatLon(corner)) / 1000
+                onViewportIdle(centre, mapView.zoomLevel, radiusKm)
+            }
         }
 
         // MARK: Gestures
@@ -391,6 +432,12 @@ struct MapRepresentable: UIViewRepresentable {
             let point = gesture.location(in: view)
             if let id = featureId(at: point, in: view, layers: [Ids.markerPins, Ids.markerRings]) {
                 props?.onMarkerTap?(id)
+                return
+            }
+            if let onHazardTap = props?.onHazardTap,
+               let id = featureId(at: point, in: view, layers: [Ids.hazardPins]),
+               let hazard = props?.hazards.first(where: { $0.id == id }) {
+                onHazardTap(hazard)
                 return
             }
             if let onRouteTap = props?.onRouteTap, let id = featureId(at: point, in: view, layers: [Ids.routeCasing, Ids.routeLine]) {
@@ -430,6 +477,9 @@ struct MapRepresentable: UIViewRepresentable {
         static let pinActive = "app-pin-active"
         static let puckArrow = "app-puck-arrow"
         static let puckDot = "app-puck-dot"
+        static let hazards = "app-hazards"
+        static let hazardPins = "app-hazard-pins"
+        static let hazardImagePrefix = "app-hazard-"
     }
 }
 
@@ -503,6 +553,12 @@ enum MapImages {
             arrowShade.setFill()
             shade.fill()
         }
+    }
+
+    /// A hazard badge at map size, 34 pt like the Remaply app's pins.
+    static func hazard(_ badge: UIImage) -> UIImage {
+        let size = CGSize(width: 34, height: 34)
+        return UIGraphicsImageRenderer(size: size).image { _ in badge.draw(in: CGRect(origin: .zero, size: size)) }
     }
 
     /// The user's position without a direction: the same raised blue dot in a white rim.

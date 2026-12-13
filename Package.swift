@@ -47,7 +47,11 @@ let package = Package(
             ],
             path: "ios/Sources/RemaplyMaps",
             // What the SDK collects, for the app's privacy report. See the file.
-            resources: [.copy("PrivacyInfo.xcprivacy")]
+            resources: [
+                .copy("PrivacyInfo.xcprivacy"),
+                // Hazard badges, the same artwork as the Android library's.
+                .process("Resources"),
+            ]
         ),
     ]
 )

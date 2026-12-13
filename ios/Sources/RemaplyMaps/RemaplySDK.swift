@@ -153,6 +153,14 @@ public enum RemaplySDK {
 
     @MainActor private static let permissionManager = CLLocationManager()
 
+    /// Copy fit to show a user for an error from `Remaply.shared.hazards`.
+    public static func hazardMessage(for error: Error) -> String {
+        if let kotlin = (error as NSError).userInfo["KotlinException"] as? KotlinThrowable {
+            return RemaplyHazardsKt.hazardErrorMessage(error: kotlin)
+        }
+        return "Couldn't reach Remaply. Check your connection and try again."
+    }
+
     /// Copy fit to show a user for an error thrown by the SDK.
     public static func message(for error: Error) -> String {
         if let api = (error as NSError).userInfo["KotlinException"] as? RemaplyApiException {

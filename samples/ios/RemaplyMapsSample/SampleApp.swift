@@ -6,6 +6,15 @@ import SwiftUI
 
 @main
 struct SampleApp: App {
+    init() {
+        // Development only: point the sample at another API (REMAPLY_API_BASE_URL in Secrets.xcconfig).
+        let info = Bundle.main.infoDictionary
+        if let base = (info?["REMAPLY_API_BASE_URL"] as? String).flatMap(URL.init(string:)), base.scheme != nil,
+           let key = info?["REMAPLY_API_KEY"] as? String {
+            RemaplySDK.configure(apiKey: key, apiBaseURL: base)
+        }
+    }
+
     var body: some Scene {
         WindowGroup { SampleScreen() }
     }
@@ -35,6 +44,9 @@ struct SampleScreen: View {
     /// The direction option, kept between trips. The SDK gives the options, labels and icons.
     @State private var profile = TravelProfile.default
     @State private var searchTask: Task<Void, Never>?
+    // Drivers' hazard reports around what the map shows. Tap one to see it and vote.
+    @StateObject private var hazards = HazardMapModel()
+    @State private var hazard: Hazard?
 
     var body: some View {
         ZStack {
@@ -49,7 +61,9 @@ struct SampleScreen: View {
                 onMarkerTap: { id in
                     if let place = results.first(where: { $0.id == id }) { select(place) }
                 },
-                onCameraIdle: { camera in center = camera.center.coordinate }
+                onCameraIdle: { camera in center = camera.center.coordinate },
+                hazards: hazards,
+                onHazardTap: { hazard = $0 }
             )
             .ignoresSafeArea()
 
@@ -91,7 +105,16 @@ struct SampleScreen: View {
                 }
                 if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
                 Spacer()
-                if let place = selected { card(for: place) }
+                if let shown = hazard {
+                    HazardDetailCard(hazard: shown, onVote: { vote in
+                        Task { @MainActor in
+                            if let result = try? await Remaply.shared.hazards.vote(hazardId: shown.id, vote: vote) {
+                                hazards.update(id: shown.id, hazard: shown.withVote(result: result))
+                            }
+                            hazard = nil
+                        }
+                    }, onClose: { hazard = nil })
+                } else if let place = selected { card(for: place) }
             }
             .padding(12)
         }

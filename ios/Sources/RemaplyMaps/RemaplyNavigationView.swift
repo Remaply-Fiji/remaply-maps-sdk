@@ -36,15 +36,22 @@ public struct RemaplyNavigationView: View {
     ///   - backgroundNavigation: keep guiding while the app is in the background (screen locked,
     ///     another app open). Needs `location` and `audio` in the app's `UIBackgroundModes`;
     ///     without them, guidance pauses in the background as before.
+    ///   - hazards: show drivers' hazard reports on the route and warn about them (speed cameras,
+    ///     police...). The key needs the `hazards` scope; without it the screen carries on without.
+    ///   - hazardReporting: a button to report a hazard where the driver is. Needs `hazards_write`.
+    ///   - onHazardReported: the user reported a hazard: for apps that thank or reward them.
     public init(
         destination: Waypoint,
         origin: CLLocationCoordinate2D? = nil,
         profile: TravelProfile = .default,
         simulate: Bool = false,
         backgroundNavigation: Bool = true,
+        hazards: Bool = true,
+        hazardReporting: Bool = true,
         onExit: @escaping () -> Void,
         onArrive: (() -> Void)? = nil,
-        onStateChange: ((NavigationState) -> Void)? = nil
+        onStateChange: ((NavigationState) -> Void)? = nil,
+        onHazardReported: ((Hazard) -> Void)? = nil
     ) {
         _model = StateObject(wrappedValue: NavigationModel(
             plan: .destination(destination, origin: origin.map(LatLon.init)),
@@ -53,7 +60,8 @@ public struct RemaplyNavigationView: View {
             background: backgroundNavigation,
             onExit: onExit,
             onArrive: onArrive,
-            onStateChange: onStateChange
+            onStateChange: onStateChange,
+            hazards: NavigationModel.HazardOptions(shown: hazards, reporting: hazardReporting, onReported: onHazardReported)
         ))
     }
 
@@ -66,9 +74,12 @@ public struct RemaplyNavigationView: View {
         profile: TravelProfile = .default,
         simulate: Bool = false,
         backgroundNavigation: Bool = true,
+        hazards: Bool = true,
+        hazardReporting: Bool = true,
         onExit: @escaping () -> Void,
         onArrive: (() -> Void)? = nil,
-        onStateChange: ((NavigationState) -> Void)? = nil
+        onStateChange: ((NavigationState) -> Void)? = nil,
+        onHazardReported: ((Hazard) -> Void)? = nil
     ) {
         _model = StateObject(wrappedValue: NavigationModel(
             plan: .route(route, waypoints: waypoints),
@@ -77,7 +88,8 @@ public struct RemaplyNavigationView: View {
             background: backgroundNavigation,
             onExit: onExit,
             onArrive: onArrive,
-            onStateChange: onStateChange
+            onStateChange: onStateChange,
+            hazards: NavigationModel.HazardOptions(shown: hazards, reporting: hazardReporting, onReported: onHazardReported)
         ))
     }
 
@@ -85,6 +97,7 @@ public struct RemaplyNavigationView: View {
     @State private var topInset: CGFloat = 0
     @State private var bottomPanelTop: CGFloat = 0
     @State private var mapHeight: CGFloat = 0
+    @State private var overlayBottom: CGFloat = 0
 
     public var body: some View {
         let state = model.state
@@ -98,7 +111,9 @@ public struct RemaplyNavigationView: View {
                 follow: model.following && state.puck != nil,
                 navigating: true,
                 insets: UIEdgeInsets(top: topInset, left: 0, bottom: max(0, mapHeight - bottomPanelTop), right: 0),
-                onUserGesture: { if !arrived { model.following = false } }
+                onUserGesture: { if !arrived { model.following = false } },
+                hazards: model.hazards.shown ? state.hazardsAhead.map(\.hazard) : [],
+                onHazardTap: { model.selectedHazard = $0.id }
             )
             .ignoresSafeArea()
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mapHeight = $0 }
@@ -107,18 +122,33 @@ public struct RemaplyNavigationView: View {
             case .ready:
                 VStack(spacing: 0) {
                     ManeuverBanner(state: state)
-                        .overlay(alignment: .bottomTrailing) {
-                            if !arrived {
-                                // Just below the banner: the button's height plus a gap.
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { topInset = $0 }
+                    // Below the banner, not counted in its size, so a warning does not move the camera.
+                    if !arrived {
+                        HStack(alignment: .top, spacing: 12) {
+                            if let alert = model.shownAlert(state) {
+                                HazardAlertCard(
+                                    ahead: alert.hazard,
+                                    onVote: { model.vote(alert.hazard.hazard, $0); model.dismissedAlert = alert.hazard.hazard.id },
+                                    onDismiss: { model.dismissedAlert = alert.hazard.hazard.id }
+                                )
+                            } else {
+                                Spacer(minLength: 0)
+                            }
+                            VStack(spacing: 12) {
                                 MapRoundButton(
                                     symbol: state.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
                                     label: state.isMuted ? "Unmute" : "Mute"
                                 ) { model.setMuted(!state.isMuted) }
-                                    .padding(.trailing, 16)
-                                    .offset(y: 58 + 16)
+                                if model.hazards.reporting && state.puck != nil {
+                                    MapRoundButton(symbol: "exclamationmark.triangle.fill", label: "Report a hazard") { model.reporting = true }
+                                }
                             }
                         }
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { topInset = $0 }
+                        .padding(.leading, 12)
+                        .padding(.trailing, 16)
+                        .padding(.top, 16)
+                    }
                     Spacer(minLength: 0)
                     NavigationSheet(state: state, onExit: model.exit)
                         .overlay(alignment: .top) {
@@ -136,6 +166,34 @@ public struct RemaplyNavigationView: View {
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { bottomPanelTop = $0 }
                 }
+                .sheet(isPresented: $model.reporting) {
+                    HazardReportPicker(onReport: model.report, onDismiss: { model.reporting = false })
+                        .presentationDetents([.medium, .large])
+                }
+                // Above the sheet and the speed badge: a tapped hazard, and short notices.
+                VStack(spacing: 10) {
+                    Spacer(minLength: 0)
+                    if let id = model.selectedHazard, let ahead = state.hazardsAhead.first(where: { $0.hazard.id == id }) {
+                        HazardDetailCard(
+                            hazard: ahead.hazard,
+                            distanceM: ahead.distanceM,
+                            onVote: { model.vote(ahead.hazard, $0); model.selectedHazard = nil },
+                            onClose: { model.selectedHazard = nil }
+                        )
+                    }
+                    if let notice = model.notice {
+                        Text(notice)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color(.systemBackground))
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Color(.label), in: Capsule())
+                    }
+                }
+                .padding(.horizontal, 12)
+                // Measured from this layer's own bottom edge (the safe area's), not the screen's.
+                .padding(.bottom, max(0, overlayBottom - bottomPanelTop) + 12)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { overlayBottom = $0 }
             case .locating, .routing, .failed:
                 SetupCard(setup: model.setup, onRetry: model.retry, onExit: model.exit)
             }
@@ -207,6 +265,18 @@ final class NavigationModel: ObservableObject {
     @Published private(set) var setup: Setup = .locating
     @Published var following = true
 
+    struct HazardOptions {
+        let shown: Bool
+        let reporting: Bool
+        let onReported: ((Hazard) -> Void)?
+    }
+
+    let hazards: HazardOptions
+    @Published var reporting = false
+    @Published var selectedHazard: String?
+    @Published var dismissedAlert: String?
+    @Published private(set) var notice: String?
+
     private let plan: Plan
     private let profile: TravelProfile
     private let simulate: Bool
@@ -229,8 +299,10 @@ final class NavigationModel: ObservableObject {
         background: Bool,
         onExit: @escaping () -> Void,
         onArrive: (() -> Void)?,
-        onStateChange: ((NavigationState) -> Void)? = nil
+        onStateChange: ((NavigationState) -> Void)? = nil,
+        hazards: HazardOptions = HazardOptions(shown: true, reporting: true, onReported: nil)
     ) {
+        self.hazards = hazards
         self.plan = plan
         self.profile = profile
         self.simulate = simulate
@@ -251,6 +323,7 @@ final class NavigationModel: ObservableObject {
     func begin() {
         guard !started else { return }
         started = true
+        session.navigator.showsHazards = hazards.shown
         switch plan {
         case let .route(route, waypoints):
             trip = session.start(route: route, waypoints: waypoints, profile: profile, simulate: simulate, background: background)
@@ -286,6 +359,50 @@ final class NavigationModel: ObservableObject {
 
     func setMuted(_ muted: Bool) {
         session.setMuted(muted)
+    }
+
+    /// The warning to show under the banner, unless the user closed it.
+    func shownAlert(_ state: NavigationState) -> HazardAlert? {
+        guard hazards.shown, let alert = state.hazardAlert, alert.hazard.hazard.id != dismissedAlert else { return nil }
+        return alert
+    }
+
+    /// Reports a hazard where the driver is now.
+    func report(_ type: HazardType, _ subtype: HazardSubtype?) {
+        reporting = false
+        guard let puck = state.puck else { return }
+        let heading = puck.bearing >= 0 ? KotlinDouble(value: puck.bearing) : nil
+        Task { @MainActor in
+            do {
+                let hazard = try await Remaply.shared.hazards.report(type: type, subtype: subtype, location: puck.location, headingDeg: heading)
+                session.navigator.updateHazard(id: hazard.id, hazard: hazard)
+                hazards.onReported?(hazard)
+                show("Reported. Thanks for keeping drivers safe.")
+            } catch {
+                show(RemaplySDK.hazardMessage(for: error))
+            }
+        }
+    }
+
+    func vote(_ hazard: Hazard, _ vote: HazardVote) {
+        Task { @MainActor in
+            do {
+                let result = try await Remaply.shared.hazards.vote(hazardId: hazard.id, vote: vote)
+                // "Not there" from enough drivers clears it on the server; here it goes at once.
+                session.navigator.updateHazard(id: hazard.id, hazard: vote == .notThere ? nil : hazard.withVote(result: result))
+                show("Thanks!")
+            } catch {
+                show(RemaplySDK.hazardMessage(for: error))
+            }
+        }
+    }
+
+    private func show(_ text: String) {
+        notice = text
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if notice == text { notice = nil }
+        }
     }
 
     private var startPoint: LatLon? {

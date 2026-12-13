@@ -54,7 +54,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.remaply.maps.Remaply
+import com.remaply.maps.compose.HazardDetailCard
 import com.remaply.maps.compose.RemaplyMap
+import com.remaply.maps.compose.rememberHazardMapController
+import com.remaply.maps.hazards.Hazard
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.remaply.maps.compose.RemaplyNavigationView
 import com.remaply.maps.compose.TravelProfilePicker
 import com.remaply.maps.compose.rememberDeviceLocation
@@ -75,6 +80,10 @@ import kotlinx.coroutines.CancellationException
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Development only: point the sample at another API (REMAPLY_API_BASE_URL in local.properties).
+        if (BuildConfig.REMAPLY_API_BASE_URL.isNotBlank()) {
+            Remaply.configure(BuildConfig.REMAPLY_API_KEY, BuildConfig.REMAPLY_API_BASE_URL)
+        }
         enableEdgeToEdge()
         setContent { MaterialTheme { SampleScreen() } }
     }
@@ -114,6 +123,11 @@ private fun SampleScreen() {
     var selected by remember { mutableStateOf<Place?>(null) }
     var focus by remember { mutableStateOf<MapFocus?>(null) }
 
+    // Drivers' hazard reports around what the map shows. Tap one to see it and vote.
+    val hazards = rememberHazardMapController()
+    var hazard by remember { mutableStateOf<Hazard?>(null) }
+    val scope = rememberCoroutineScope()
+
     val focusManager = LocalFocusManager.current
     fun select(place: Place) {
         focusManager.clearFocus() // Closes the keyboard.
@@ -145,6 +159,8 @@ private fun SampleScreen() {
             areaOutlineId = area?.id,
             onMarkerClick = { id -> results.results.firstOrNull { it.id == id }?.let(::select) },
             onCameraIdle = { camera -> search.setMapCenter(camera.center) },
+            hazards = hazards,
+            onHazardClick = { hazard = it },
         )
 
         Column(Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp)) {
@@ -200,6 +216,20 @@ private fun SampleScreen() {
                 }
             }
             results.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
+        }
+
+        hazard?.let { shown ->
+            HazardDetailCard(
+                shown,
+                onVote = { vote ->
+                    scope.launch {
+                        runCatching { Remaply.hazards.vote(shown.id, vote) }.onSuccess { hazards.update(shown.id, shown.withVote(it)) }
+                        hazard = null
+                    }
+                },
+                onClose = { hazard = null },
+                modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(12.dp),
+            )
         }
 
         selected?.let { place ->

@@ -34,8 +34,11 @@ public struct RemaplyMapView: View {
     private let onRouteTap: ((String) -> Void)?
     private let onCameraIdle: ((MapCamera) -> Void)?
     private let onUserGesture: (() -> Void)?
+    private let showsHazards: Bool
+    private let onHazardTap: ((Hazard) -> Void)?
 
     @StateObject private var style = MapStyleModel()
+    @ObservedObject private var hazards: HazardMapModel
     @StateObject private var location = UserLocationModel()
 
     /// - Parameters:
@@ -55,6 +58,10 @@ public struct RemaplyMapView: View {
     ///     (`Place.isArea`). Nil: none. An area known only by a point draws nothing.
     ///   - onCameraIdle: called when the camera stops moving, also once after the map has loaded.
     ///   - onUserGesture: the user moved the map by hand, e.g. to leave a follow camera.
+    ///   - hazards: show drivers' hazard reports (police, speed cameras, accidents...) around what
+    ///     the map shows. Keep the ``HazardMapModel`` to add or update hazards. Nil: none. The key
+    ///     needs the `hazards` scope.
+    ///   - onHazardTap: the user tapped a hazard, e.g. to show a ``HazardDetailCard``.
     public init(
         initialCamera: MapCamera? = nil,
         markers: [MapMarker] = [],
@@ -71,8 +78,13 @@ public struct RemaplyMapView: View {
         onMarkerTap: ((String) -> Void)? = nil,
         onRouteTap: ((String) -> Void)? = nil,
         onCameraIdle: ((MapCamera) -> Void)? = nil,
-        onUserGesture: (() -> Void)? = nil
+        onUserGesture: (() -> Void)? = nil,
+        hazards: HazardMapModel? = nil,
+        onHazardTap: ((Hazard) -> Void)? = nil
     ) {
+        self.showsHazards = hazards != nil
+        self.hazards = hazards ?? HazardMapModel.unused
+        self.onHazardTap = onHazardTap
         self.initialCamera = initialCamera
         self.markers = markers
         self.routes = routes
@@ -89,6 +101,11 @@ public struct RemaplyMapView: View {
         self.onRouteTap = onRouteTap
         self.onCameraIdle = onCameraIdle
         self.onUserGesture = onUserGesture
+    }
+
+    private var hazardViewportIdle: (LatLon, Double, Double) -> Void {
+        let model = hazards
+        return { center, zoom, radiusKm in model.cameraIdle(center: center, zoom: zoom, visibleRadiusKm: radiusKm) }
     }
 
     public var body: some View {
@@ -109,7 +126,10 @@ public struct RemaplyMapView: View {
                 onMarkerTap: onMarkerTap,
                 onRouteTap: onRouteTap,
                 onCameraIdle: onCameraIdle,
-                onUserGesture: onUserGesture
+                onUserGesture: onUserGesture,
+                hazards: showsHazards && hazards.isVisible ? hazards.hazards : [],
+                onHazardTap: onHazardTap,
+                onViewportIdle: showsHazards ? hazardViewportIdle : nil
             )
             if let message = style.state.errorMessage {
                 MapErrorCard(message: message)
@@ -118,8 +138,12 @@ public struct RemaplyMapView: View {
         .onAppear {
             style.load()
             if showsUserLocation { location.start() }
+            if showsHazards { hazards.start() }
         }
-        .onDisappear { location.stop() }
+        .onDisappear {
+            location.stop()
+            if showsHazards { hazards.stop() }
+        }
     }
 }
 

@@ -5,8 +5,11 @@ package com.remaply.maps.api
 
 import com.remaply.maps.RemaplyConfig
 import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.URLBuilder
@@ -18,6 +21,7 @@ import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,9 +37,9 @@ class RemaplyApiException(val status: Int, val code: String, message: String) : 
 }
 
 /**
- * GET client for remaply-platform-api, the mobile counterpart of the web app's `apiGet`. The key
+ * Client for remaply-platform-api, the mobile counterpart of the web app's `apiGet`. The key
  * goes in `X-Api-Key`, together with the app identity headers for keys restricted to apps.
- * Feature repositories (search, directions, map style) build on [get].
+ * Feature repositories (search, directions, map style, hazards) build on [get] and [post].
  */
 internal class RemaplyClient(
     private val httpClient: HttpClient,
@@ -73,6 +77,33 @@ internal class RemaplyClient(
     suspend fun <T> get(path: String, params: Map<String, Any?>, deserializer: DeserializationStrategy<T>): T =
         json.decodeFromString(deserializer, getText(url(path, params)))
 
+    /**
+     * GET [path] with [params] and [headers] added to this request only (the hazards' user token).
+     * Throws [RemaplyApiException] for API errors.
+     */
+    @Throws(Exception::class)
+    suspend fun <T> get(
+        path: String,
+        params: Map<String, Any?>,
+        headers: Map<String, String>,
+        deserializer: DeserializationStrategy<T>,
+    ): T = json.decodeFromString(deserializer, fetch(url(path, params), headers).readCapped().decodeToString())
+
+    /**
+     * POST [body] as JSON to [path], with [headers] added to this request only. Throws
+     * [RemaplyApiException] for API errors.
+     */
+    @Throws(Exception::class)
+    suspend fun <T> post(
+        path: String,
+        body: JsonElement,
+        headers: Map<String, String>,
+        deserializer: DeserializationStrategy<T>,
+    ): T {
+        val response = fetch(url(path), headers, post = body.toString())
+        return json.decodeFromString(deserializer, response.readCapped().decodeToString())
+    }
+
     /** GET an absolute URL and return the body. The API headers are only sent to the API's origin. */
     @Throws(Exception::class)
     suspend fun getText(url: String): String = getBytes(url).decodeToString()
@@ -81,7 +112,7 @@ internal class RemaplyClient(
     @Throws(Exception::class)
     suspend fun getBytes(url: String): ByteArray = fetch(url).readCapped()
 
-    private suspend fun fetch(url: String): HttpResponse {
+    private suspend fun fetch(url: String, extraHeaders: Map<String, String> = emptyMap(), post: String? = null): HttpResponse {
         val toApi = isApiUrl(url)
         if (toApi) {
             val key = RemaplyConfig.remaplyApiKey
@@ -92,10 +123,16 @@ internal class RemaplyClient(
                 throw RemaplyApiException(0, "missing_api_key", "No Remaply API key: set REMAPLY_API_KEY. $API_KEY_HELP")
             }
         }
-        val response = httpClient.get(url) {
+        val configure: HttpRequestBuilder.() -> Unit = {
             header("Accept", "application/json")
-            if (toApi) requestHeaders.forEach { (name, value) -> header(name, value) }
+            // Extra headers (a user token) are as sensitive as the key: API origin only.
+            if (toApi) (requestHeaders + extraHeaders).forEach { (name, value) -> header(name, value) }
+            if (post != null) {
+                header("Content-Type", "application/json")
+                setBody(post)
+            }
         }
+        val response = if (post != null) httpClient.post(url, configure) else httpClient.get(url, configure)
         ensureSuccess(response)
         return response
     }

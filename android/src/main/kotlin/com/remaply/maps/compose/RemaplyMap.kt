@@ -8,6 +8,9 @@ import android.os.SystemClock
 import android.view.Choreographer
 import android.view.View
 import android.graphics.RectF
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,6 +42,8 @@ import com.remaply.maps.compose.internal.MapImages
 import com.remaply.maps.compose.internal.MapLibreSetup
 import com.remaply.maps.geo.Geo
 import com.remaply.maps.geo.LatLon
+import com.remaply.maps.hazards.Hazard
+import com.remaply.maps.hazards.HazardMapController
 import com.remaply.maps.map.MapCamera
 import com.remaply.maps.map.MapFocus
 import com.remaply.maps.map.MapGeometry
@@ -109,6 +114,9 @@ import org.maplibre.geojson.Point
  *   ([com.remaply.maps.search.Place.isArea]). Null: none. An area known only by a point draws nothing.
  * @param onCameraIdle called when the camera stops moving, also once after the map has loaded.
  * @param onUserGesture the user moved the map by hand, e.g. to leave a follow camera.
+ * @param hazards show drivers' hazard reports (police, speed cameras, accidents...) around what the
+ *   map shows, from [rememberHazardMapController]. Null: none. The key needs the `hazards` scope.
+ * @param onHazardClick the user tapped a hazard, e.g. to show a [HazardDetailCard].
  */
 @Composable
 fun RemaplyMap(
@@ -129,8 +137,11 @@ fun RemaplyMap(
     onRouteClick: ((String) -> Unit)? = null,
     onCameraIdle: ((MapCamera) -> Unit)? = null,
     onUserGesture: (() -> Unit)? = null,
+    hazards: HazardMapController? = null,
+    onHazardClick: ((Hazard) -> Unit)? = null,
 ) {
     val style = rememberMapStyle()
+    val hazardState = hazards?.state?.collectAsState()?.value
     val userLocation = if (showUserLocation && puck == null) rememberDeviceLocation() else null
     Box(modifier) {
         RemaplyMapView(
@@ -151,6 +162,9 @@ fun RemaplyMap(
             onRouteClick = onRouteClick,
             onCameraIdle = onCameraIdle,
             onUserGesture = onUserGesture,
+            hazards = if (hazardState?.isVisible == true) hazardState.hazards else emptyList(),
+            onHazardClick = onHazardClick,
+            onViewportIdle = hazards?.let { controller -> { center, zoom, radiusKm -> controller.onCameraIdle(center, zoom, radiusKm) } },
         )
         style.errorMessage?.let { message -> MapErrorCard(message, Modifier.align(Alignment.Center)) }
     }
@@ -200,20 +214,28 @@ internal fun RemaplyMapView(
     onRouteClick: ((String) -> Unit)? = null,
     onCameraIdle: ((MapCamera) -> Unit)? = null,
     onUserGesture: (() -> Unit)? = null,
+    hazards: List<Hazard> = emptyList(),
+    onHazardClick: ((Hazard) -> Unit)? = null,
+    onViewportIdle: ((center: LatLon, zoom: Double, visibleRadiusKm: Double) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val shownHazards = rememberUpdatedState(hazards)
     val callbacks = rememberUpdatedState(
-        MapCallbacks(onMapClick, onMapLongClick, onMarkerClick, onRouteClick, onCameraIdle, onUserGesture),
+        MapCallbacks(
+            onMapClick, onMapLongClick, onMarkerClick, onRouteClick, onCameraIdle, onUserGesture,
+            onHazardClick = onHazardClick?.let { click -> { id: String -> shownHazards.value.firstOrNull { it.id == id }?.let(click) } },
+            onViewportIdle = onViewportIdle,
+        ),
     )
     val renderer = remember {
         MapLibreSetup.ensure(context)
         val options = MapLibreMapOptions.createFromAttributes(context)
             .camera(initialCamera.toCameraPosition())
             .logoEnabled(false)
-        MapRenderer(MapView(context, options), context.resources.displayMetrics.density) { callbacks.value }
+        MapRenderer(MapView(context, options), context.resources) { callbacks.value }
     }
 
     DisposableEffect(lifecycle, renderer) {
@@ -250,6 +272,7 @@ internal fun RemaplyMapView(
     val style = renderer.style
     LaunchedEffect(style, markers) { if (style != null) renderer.setMarkers(markers) }
     LaunchedEffect(style, routes) { if (style != null) renderer.setRoutes(routes) }
+    LaunchedEffect(style, hazards) { if (style != null) renderer.setHazards(hazards) }
     LaunchedEffect(style, areaOutlineId) { style?.setAreaOutline(areaOutlineId) }
     // Before follow: the follow camera glides over the same time as the puck.
     LaunchedEffect(style, puck) { if (style != null) renderer.setPuck(puck) }
@@ -270,14 +293,17 @@ private data class MapCallbacks(
     val onRouteClick: ((String) -> Unit)?,
     val onCameraIdle: ((MapCamera) -> Unit)?,
     val onUserGesture: (() -> Unit)?,
+    val onHazardClick: ((String) -> Unit)? = null,
+    val onViewportIdle: ((LatLon, Double, Double) -> Unit)? = null,
 )
 
 /** Owns the MapLibre map and the app's sources and layers on top of the style. */
 private class MapRenderer(
     val mapView: MapView,
-    private val density: Float,
+    private val resources: Resources,
     private val callbacks: () -> MapCallbacks,
 ) {
+    private val density: Float = resources.displayMetrics.density
     var style by mutableStateOf<Style?>(null)
         private set
     private var map: MapLibreMap? = null
@@ -309,6 +335,11 @@ private class MapRenderer(
                 val camera = map.cameraPosition
                 val target = camera.target ?: return@addOnCameraIdleListener
                 callbacks().onCameraIdle?.invoke(MapCamera(target.toLatLon(), camera.zoom, camera.bearing, camera.tilt))
+                callbacks().onViewportIdle?.let { idle ->
+                    // How far the screen's corners reach: what a hazard fetch must cover.
+                    val corner = map.projection.visibleRegion.farLeft ?: target
+                    idle(target.toLatLon(), camera.zoom, Geo.distanceM(target.toLatLon(), corner.toLatLon()) / 1000.0)
+                }
             }
             map.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) callbacks().onUserGesture?.invoke()
@@ -349,6 +380,27 @@ private class MapRenderer(
             }
         }
         source(ROUTES)?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    /** Hazard pins: each type's badge, faded while a partner report is unconfirmed. */
+    fun setHazards(hazards: List<Hazard>) {
+        val style = style ?: return
+        val features = hazards.map { hazard ->
+            val image = HAZARD_IMAGE_PREFIX + hazard.iconRes
+            if (style.getImage(image) == null) hazardBitmap(hazard.iconRes)?.let { style.addImage(image, it) }
+            Feature.fromGeometry(Point.fromLngLat(hazard.lng, hazard.lat)).apply {
+                addStringProperty("id", hazard.id)
+                addStringProperty("image", image)
+                addBooleanProperty("confirmed", hazard.confirmed)
+            }
+        }
+        source(HAZARDS)?.setGeoJson(FeatureCollection.fromFeatures(features))
+    }
+
+    private fun hazardBitmap(res: Int): Bitmap? {
+        val raw = BitmapFactory.decodeResource(resources, res) ?: return null
+        val size = (HAZARD_SIZE_DP * density).toInt()
+        return Bitmap.createScaledBitmap(raw, size, size, true)
     }
 
     /** Glide the puck to [puck]: see [PuckAnimator]. Frames are drawn only while it moves. */
@@ -487,6 +539,11 @@ private class MapRenderer(
             callbacks.onMarkerClick?.invoke(markerId)
             return true
         }
+        val hazardId = idAt(map, point, HAZARD_LAYER)
+        if (hazardId != null && callbacks.onHazardClick != null) {
+            callbacks.onHazardClick.invoke(hazardId)
+            return true
+        }
         val routeId = idAt(map, point, ROUTE_CASING, ROUTE_LINE)
         if (routeId != null && callbacks.onRouteClick != null) {
             callbacks.onRouteClick.invoke(routeId)
@@ -513,6 +570,7 @@ private class MapRenderer(
         style.addSource(GeoJsonSource(ROUTES, empty))
         style.addSource(GeoJsonSource(MARKERS, empty))
         style.addSource(GeoJsonSource(PUCK, empty))
+        style.addSource(GeoJsonSource(HAZARDS, empty))
 
         // Route lines under the first label layer, so street names stay readable, as in the web app.
         val active: Expression = toBool(get("active"))
@@ -536,6 +594,17 @@ private class MapRenderer(
             style.addLayer(casing)
             style.addLayer(line)
         }
+
+        // Hazards above the route, below the trip's own markers and the puck.
+        style.addLayer(
+            SymbolLayer(HAZARD_LAYER, HAZARDS).withProperties(
+                PropertyFactory.iconImage(get("image")),
+                PropertyFactory.iconOpacity(switchCase(toBool(get("confirmed")), literal(1f), literal(0.55f))),
+                PropertyFactory.iconPitchAlignment(Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
+            ),
+        )
 
         // Start and stops: rings, so they read differently from the destination pin.
         val isOrigin = eq(get("variant"), literal("origin"))
@@ -578,6 +647,10 @@ private class MapRenderer(
         const val MARKER_RINGS = "app-marker-rings"
         const val MARKER_PINS = "app-marker-pins"
         const val PUCK_LAYER = "app-puck-layer"
+        const val HAZARDS = "app-hazards"
+        const val HAZARD_LAYER = "app-hazard-pins"
+        const val HAZARD_IMAGE_PREFIX = "app-hazard-"
+        const val HAZARD_SIZE_DP = 34
         const val FLY_MS = 800
         const val FOLLOW_MS = 1_000
     }

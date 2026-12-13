@@ -9,7 +9,15 @@ import com.remaply.maps.directions.RouteStep
 import com.remaply.maps.directions.TravelProfile
 import com.remaply.maps.directions.Waypoint
 import com.remaply.maps.directions.directionsErrorMessage
+import com.remaply.maps.api.RemaplyApiException
+import com.remaply.maps.geo.Geo
 import com.remaply.maps.geo.LatLon
+import com.remaply.maps.hazards.Hazard
+import com.remaply.maps.hazards.HazardAhead
+import com.remaply.maps.hazards.HazardAlert
+import com.remaply.maps.hazards.HazardsAheadTracker
+import com.remaply.maps.hazards.RemaplyHazards
+import com.remaply.maps.hazards.isHazardsNotAllowed
 import com.remaply.maps.map.MapPuck
 import com.remaply.maps.search.Place
 import com.remaply.maps.search.RemaplySearch
@@ -79,6 +87,10 @@ data class NavigationState(
     val reachedStop: Waypoint? = null,
     /** Fuel or parking offered from the sheet's chips. */
     val alongRoute: AlongRouteState = AlongRouteState(),
+    /** Hazards on the route ahead, nearest first (empty when hazards are off). */
+    val hazardsAhead: List<HazardAhead> = emptyList(),
+    /** The last hazard warning, until the driver passes the hazard: what a banner shows. */
+    val hazardAlert: HazardAlert? = null,
     /** Copy to show, for example when a new route could not be found. */
     val errorMessage: String? = null,
 ) {
@@ -108,6 +120,8 @@ data class NavigationState(
 class RemaplyNavigator(
     private val repository: RemaplyDirections,
     private val search: RemaplySearch,
+    /** Where hazards come from; null: no hazards. */
+    private val hazards: RemaplyHazards? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val _state = MutableStateFlow(NavigationState())
@@ -115,6 +129,25 @@ class RemaplyNavigator(
 
     /** Called on the main thread with each sentence to say. Not called while muted. */
     var speechListener: ((String) -> Unit)? = null
+
+    /**
+     * Whether to look for hazards on the route (police, speed cameras, accidents...). Default true.
+     * The API key needs the `hazards` scope; without it navigation carries on without hazards.
+     */
+    var showsHazards: Boolean = true
+        set(value) {
+            field = value
+            if (!value) {
+                knownHazards = emptyList()
+                _state.value = _state.value.copy(hazardsAhead = emptyList(), hazardAlert = null)
+            }
+        }
+
+    /** Whether hazard warnings are spoken ("Speed camera in 200 metres"). Default true. */
+    var speaksHazards: Boolean = true
+
+    /** Called on the main thread with each hazard warning, spoken or not. */
+    var hazardListener: ((HazardAlert) -> Unit)? = null
 
     private var tracker: RouteTracker? = null
     private var prompts: VoicePrompts? = null
@@ -126,6 +159,11 @@ class RemaplyNavigator(
     private var lastAlong = 0.0
     private var stopsReachedOnRoute = 0
     private var announcedDeparture = false
+    private val hazardsAhead = HazardsAheadTracker()
+    private var knownHazards: List<Hazard> = emptyList()
+    private var hazardFetch: Job? = null
+    private var lastHazardFetch: LocationFix? = null
+    private var hazardsNotAllowed = false
 
     /**
      * Start navigating [route] through [waypoints] (the start, then the destinations, as picked in
@@ -210,6 +248,15 @@ class RemaplyNavigator(
         requestRoute(destinations, skipDeparture = false)
     }
 
+    /**
+     * Adds a hazard the user just reported, or replaces one after a vote, without waiting for the
+     * next fetch. A null [hazard] drops [id].
+     */
+    fun updateHazard(id: String, hazard: Hazard?) {
+        knownHazards = knownHazards.filterNot { it.id == id } + listOfNotNull(hazard)
+        lastFix?.let { refreshHazardsAhead(it, alert = false) }
+    }
+
     fun watch(block: (NavigationState) -> Unit): Cancellable = watchState(scope, state, block)
 
     fun close() = scope.cancel()
@@ -218,6 +265,10 @@ class RemaplyNavigator(
         simulation?.cancel()
         reroute?.cancel()
         alongRouteJob?.cancel()
+        hazardFetch?.cancel()
+        hazardsAhead.reset()
+        knownHazards = emptyList()
+        lastHazardFetch = null
         tracker = null
         prompts = null
         lastFix = null
@@ -330,7 +381,68 @@ class RemaplyNavigator(
             reachedStop = reachedStop,
         )
 
+        refreshHazardsAhead(good, alert = !progress.isOffRoute)
+        maybeFetchHazards(good)
         if (progress.isOffRoute) maybeReroute(good)
+    }
+
+    /** Recomputes the hazards ahead from the last progress, and gives any warning now due. */
+    private fun refreshHazardsAhead(fix: LocationFix, alert: Boolean) {
+        val tracker = tracker ?: return
+        if (!showsHazards || knownHazards.isEmpty()) {
+            if (_state.value.hazardsAhead.isNotEmpty() || _state.value.hazardAlert != null) {
+                _state.value = _state.value.copy(hazardsAhead = emptyList(), hazardAlert = null)
+            }
+            return
+        }
+        val ahead = hazardsAhead.ahead(tracker.path, knownHazards, lastAlong)
+        val alerts = if (alert) hazardsAhead.alerts(ahead) else emptyList()
+        // The banner keeps the last warning while its hazard is still ahead.
+        val current = alerts.lastOrNull() ?: _state.value.hazardAlert?.let { shown ->
+            ahead.firstOrNull { it.hazard.id == shown.hazard.hazard.id && it.distanceM >= 0 }?.let { shown.copy(hazard = it) }
+        }
+        _state.value = _state.value.copy(hazardsAhead = ahead, hazardAlert = current)
+        for (warning in alerts) {
+            hazardListener?.invoke(warning)
+            if (speaksHazards) say(warning.spokenText)
+        }
+    }
+
+    /**
+     * Asks for hazards around the driver when they have moved [HAZARD_REFETCH_M] since the last
+     * fetch (checked at most every [HAZARD_MIN_INTERVAL_MS]), or the last one is
+     * [HAZARD_MAX_AGE_MS] old. A failed request keeps the hazards already known.
+     */
+    private fun maybeFetchHazards(fix: LocationFix) {
+        val hazards = hazards ?: return
+        if (!showsHazards || hazardsNotAllowed || hazardFetch?.isActive == true) return
+        val last = lastHazardFetch
+        if (last != null) {
+            val moved = Geo.distanceM(last.location, fix.location)
+            val timed = fix.timestampMs > 0 && last.timestampMs > 0
+            val elapsed = fix.timestampMs - last.timestampMs
+            // Fixes without timestamps: by distance alone.
+            val due = if (!timed) {
+                moved >= HAZARD_REFETCH_M
+            } else {
+                (moved >= HAZARD_REFETCH_M && elapsed >= HAZARD_MIN_INTERVAL_MS) || elapsed >= HAZARD_MAX_AGE_MS
+            }
+            if (!due) return
+        }
+        lastHazardFetch = fix
+        hazardFetch = scope.launch {
+            try {
+                knownHazards = hazards.nearby(fix.location, HAZARD_RADIUS_KM)
+                lastFix?.let { refreshHazardsAhead(it, alert = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RemaplyApiException) {
+                if (e.isHazardsNotAllowed) hazardsNotAllowed = true else lastHazardFetch = last
+            } catch (_: Exception) {
+                // Offline: try again on a later fix.
+                lastHazardFetch = last
+            }
+        }
     }
 
     private fun maybeReroute(fix: LocationFix) {
@@ -400,5 +512,11 @@ class RemaplyNavigator(
         const val SIMULATION_INTERVAL_MS = 1_000L
         const val MIN_REROUTE_INTERVAL_MS = 8_000L
         const val MAX_PLACES = 10
+
+        // Hazard polling, as in the Remaply app: 5 km around the driver, again after 300 m.
+        const val HAZARD_RADIUS_KM = 5.0
+        const val HAZARD_REFETCH_M = 300.0
+        const val HAZARD_MIN_INTERVAL_MS = 20_000L
+        const val HAZARD_MAX_AGE_MS = 120_000L
     }
 }
